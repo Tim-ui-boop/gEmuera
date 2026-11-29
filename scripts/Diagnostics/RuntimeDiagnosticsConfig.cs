@@ -857,7 +857,7 @@ namespace gEmuera.Diagnostics
             if (string.Equals(level, "none", StringComparison.OrdinalIgnoreCase)) return EmueraLogLevel.None;
             // 未知值静默回退 Error 会掩盖配置笔误（如 UI 写入 trace 而解析器不认），
             // 显式告警一次便于排查；仅配置加载路径调用，不落热路径。
-            Godot.GD.PushWarning("[RuntimeDiagnosticsConfig] 未知日志等级 '" + level + "'，回退为 error（合法值域 error|warn|info|debug|trace|none）");
+            Godot.GD.PushWarning("[RuntimeDiagnosticsConfig] unknown log level '" + level + "', falling back to error (valid values: error|warn|info|debug|trace|none)");
             return EmueraLogLevel.Error;
         }
 

@@ -16,11 +16,108 @@ public static class GEmueraTheme
 	/// dark-modern baseline styles for controls without explicit code overrides.
 	/// </summary>
 	public static Theme LoadTheme()
-	{
-		if (_loadedTheme == null)
-			_loadedTheme = GD.Load<Theme>("res://assets/theme/gemuera_theme.tres");
-		return _loadedTheme;
-	}
+		{
+			if (_loadedTheme == null)
+			{
+				var baseTheme = GD.Load<Theme>("res://assets/theme/gemuera_theme.tres");
+				_loadedTheme = baseTheme != null ? (Theme)baseTheme.Duplicate() : new Theme();
+				ApplyModernGodot4ThemeDefaults(_loadedTheme);
+			}
+			return _loadedTheme;
+		}
+
+		/// <summary>
+		/// Ensures Godot 4.x controls that are unstyled or use legacy property names
+		/// in gemuera_theme.tres (PopupMenu, OptionButton, LineEdit, ItemList, HSlider,
+		/// CheckButton, HSeparator) render cleanly with consistent dark surfaces and padding.
+		/// </summary>
+		static void ApplyModernGodot4ThemeDefaults(Theme theme)
+		{
+			// PopupMenu (dropdown menus for OptionButton, context menus)
+			theme.SetStylebox("panel", "PopupMenu",
+				SurfaceStyle(SurfaceRaised, BorderStrong, CardRadius, 1, 10, new Vector2(0, 4), 6, 6, 6, 6));
+			theme.SetStylebox("hover", "PopupMenu",
+				SurfaceStyle(WithAlpha(Accent, 0.25f), Accent, SmallRadius, 1, 0, null, 8, 8, 6, 6));
+			theme.SetStylebox("separator", "PopupMenu",
+				SurfaceStyle(Border, Border, 0, 0, 0, null, 0, 0, 1, 0));
+			theme.SetColor("font_color", "PopupMenu", TextPrimary);
+			theme.SetColor("font_hover_color", "PopupMenu", TextPrimary);
+			theme.SetColor("font_disabled_color", "PopupMenu", DisabledText);
+			theme.SetConstant("v_separation", "PopupMenu", 8);
+			theme.SetConstant("item_start_padding", "PopupMenu", 8);
+			theme.SetConstant("item_end_padding", "PopupMenu", 8);
+
+			// OptionButton (padded dropdown trigger)
+			theme.SetStylebox("normal", "OptionButton",
+				SurfaceStyle(Surface, Border, ButtonRadius, 1, 0, null, 12, 12, 6, 6));
+			theme.SetStylebox("hover", "OptionButton",
+				SurfaceStyle(SurfaceRaised, BorderStrong, ButtonRadius, 1, 0, null, 12, 12, 6, 6));
+			theme.SetStylebox("pressed", "OptionButton",
+				SurfaceStyle(Darken(Surface), Accent, ButtonRadius, 1, 0, null, 12, 12, 6, 6));
+			theme.SetStylebox("focus", "OptionButton",
+				SurfaceStyle(Surface, Accent, ButtonRadius, 1, 0, null, 12, 12, 6, 6));
+			theme.SetStylebox("disabled", "OptionButton",
+				SurfaceStyle(DisabledBg, Darken(DisabledBg), ButtonRadius, 1, 0, null, 12, 12, 6, 6));
+			theme.SetColor("font_color", "OptionButton", TextPrimary);
+			theme.SetColor("font_hover_color", "OptionButton", TextPrimary);
+			theme.SetColor("font_pressed_color", "OptionButton", TextPrimary);
+			theme.SetColor("font_disabled_color", "OptionButton", DisabledText);
+
+			// LineEdit (readable inner padding + clear focus ring)
+			theme.SetStylebox("normal", "LineEdit",
+				SurfaceStyle(Background, BorderStrong, ButtonRadius, 1, 0, null, 10, 10, 6, 6));
+			theme.SetStylebox("focus", "LineEdit",
+				SurfaceStyle(Background, Accent, ButtonRadius, 1, 0, null, 10, 10, 6, 6));
+			theme.SetStylebox("read_only", "LineEdit",
+				SurfaceStyle(Surface, Border, ButtonRadius, 1, 0, null, 10, 10, 6, 6));
+			theme.SetColor("font_color", "LineEdit", TextPrimary);
+			theme.SetColor("font_placeholder_color", "LineEdit", TextDim);
+			theme.SetColor("caret_color", "LineEdit", Accent);
+			theme.SetColor("selection_color", "LineEdit", WithAlpha(Accent, 0.35f));
+
+			// ItemList (game list in launcher — valid Godot 4 theme properties)
+			theme.SetStylebox("panel", "ItemList",
+				SurfaceStyle(Background, Border, CardRadius, 1, 0, null, 6, 6, 6, 6));
+			theme.SetStylebox("selected", "ItemList",
+				SurfaceStyle(WithAlpha(Accent, 0.28f), Accent, ButtonRadius, 1, 0, null, 10, 10, 8, 8));
+			theme.SetStylebox("selected_focus", "ItemList",
+				SurfaceStyle(WithAlpha(Accent, 0.32f), Accent, ButtonRadius, 1, 0, null, 10, 10, 8, 8));
+			theme.SetStylebox("hovered", "ItemList",
+				SurfaceStyle(SurfaceRaised, Border, ButtonRadius, 1, 0, null, 10, 10, 8, 8));
+			theme.SetColor("font_color", "ItemList", TextPrimary);
+			theme.SetColor("font_selected_color", "ItemList", TextPrimary);
+			theme.SetColor("font_hovered_color", "ItemList", TextPrimary);
+			theme.SetConstant("v_separation", "ItemList", 8);
+
+			// HSlider (valid Godot 4 track + grabber fill)
+			theme.SetStylebox("slider", "HSlider",
+				SurfaceStyle(BorderStrong, BorderStrong, 4, 0, 0, null, 0, 0, 4, 4));
+			theme.SetStylebox("grabber_area", "HSlider",
+				SurfaceStyle(Accent, Accent, 4, 0, 0, null, 0, 0, 4, 4));
+			theme.SetStylebox("grabber_area_highlight", "HSlider",
+				SurfaceStyle(Lighten(Accent), Lighten(Accent), 4, 0, 0, null, 0, 0, 4, 4));
+
+			// CheckButton / CheckBox (clean transparent row with comfortable padding)
+			var checkBg = SurfaceStyle(Colors.Transparent, Colors.Transparent, ButtonRadius, 0, 0, null, 4, 4, 4, 4);
+			var checkHover = SurfaceStyle(WithAlpha(SurfaceRaised, 0.7f), Border, ButtonRadius, 1, 0, null, 4, 4, 4, 4);
+			foreach (string typeName in new[] { "CheckButton", "CheckBox" })
+			{
+				theme.SetStylebox("normal", typeName, checkBg);
+				theme.SetStylebox("hover", typeName, checkHover);
+				theme.SetStylebox("pressed", typeName, checkBg);
+				theme.SetStylebox("hover_pressed", typeName, checkHover);
+				theme.SetStylebox("focus", typeName, checkBg);
+				theme.SetColor("font_color", typeName, TextPrimary);
+				theme.SetColor("font_hover_color", typeName, TextPrimary);
+				theme.SetColor("font_pressed_color", typeName, TextPrimary);
+				theme.SetColor("font_hover_pressed_color", typeName, TextPrimary);
+				theme.SetColor("font_disabled_color", typeName, DisabledText);
+			}
+
+			// HSeparator
+			theme.SetStylebox("separator", "HSeparator",
+				SurfaceStyle(Border, Border, 0, 0, 0, null, 0, 0, 1, 0));
+		}
 
 	// ---- Colors (dark modern) ----
 	public static readonly Color Background = new Color("#14161D");

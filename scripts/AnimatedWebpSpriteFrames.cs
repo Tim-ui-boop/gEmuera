@@ -277,7 +277,7 @@ internal static class AnimatedWebpSpriteFrames
 				}
 				catch (Exception ex)
 				{
-					entry.Failure = $"创建动画 WebP 帧失败: {Path.GetFileName(entry.Path)}, {ex.Message}";
+					entry.Failure = $"Failed to create animated WebP frames: {Path.GetFileName(entry.Path)}, {ex.Message}";
 				}
 				finally
 				{
@@ -385,12 +385,12 @@ internal static class AnimatedWebpSpriteFrames
 			using var data = SKData.Create(entry.Path);
 			using var codec = SKCodec.Create(data);
 			if (codec == null || codec.FrameCount <= 1)
-				throw new InvalidDataException("资源不是可解码的多帧 WebP");
+				throw new InvalidDataException("Resource is not a decodable multi-frame WebP");
 
 			SKImageInfo outputInfo = new SKImageInfo(codec.Info.Width, codec.Info.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul);
 			SKCodecFrameInfo[] frameInfos = codec.FrameInfo;
 			if (frameInfos == null || frameInfos.Length < codec.FrameCount)
-				throw new InvalidDataException("无法读取动画 WebP 帧信息");
+				throw new InvalidDataException("Cannot read animated WebP frame info");
 
 			int[] dependentFrameUses = new int[codec.FrameCount];
 			for (int i = 0; i < codec.FrameCount; i++)
@@ -420,7 +420,7 @@ internal static class AnimatedWebpSpriteFrames
 				{
 					var result = codec.GetPixels(outputInfo, handle.AddrOfPinnedObject(), new SKCodecOptions(frameIndex, priorFrame));
 					if (result != SKCodecResult.Success)
-						throw new InvalidDataException($"第 {frameIndex} 帧解码失败: {result}");
+						throw new InvalidDataException($"Frame {frameIndex} decode failed: {result}");
 				}
 				finally
 				{
@@ -445,7 +445,7 @@ internal static class AnimatedWebpSpriteFrames
 		}
 		catch (Exception ex)
 		{
-			entry.Failure = $"解码动画 WebP 失败: {Path.GetFileName(entry.Path)}, {ex.Message}";
+			entry.Failure = $"Failed to decode animated WebP: {Path.GetFileName(entry.Path)}, {ex.Message}";
 		}
 		finally
 		{

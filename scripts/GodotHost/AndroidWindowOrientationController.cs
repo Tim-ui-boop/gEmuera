@@ -68,14 +68,14 @@ public partial class AndroidWindowOrientationController : Node
 		if (!TryQueryMultiWindow(out bool isMultiWindow))
 		{
 			if (failureWarnings++ < MaxFailureWarnings)
-				MobileLayoutDiagnostics.Warn("[ORIENTATION] 多窗口检测失败 → AndroidRuntime/getActivity/isInMultiWindowMode 不可用");
+				MobileLayoutDiagnostics.Warn("[ORIENTATION] multi-window detection failed -> AndroidRuntime/getActivity/isInMultiWindowMode unavailable");
 			return;
 		}
 		failureWarnings = 0;
 		WindowLayoutKind current = isMultiWindow ? WindowLayoutKind.MultiWindow : WindowLayoutKind.Fullscreen;
 		OrientationRequest request = WindowOrientationPolicy.Decide(previous, current);
 		previous = current;
-		MobileLayoutDiagnostics.Trace("[ORIENTATION] 状态 → multiWindow=" + isMultiWindow
+		MobileLayoutDiagnostics.Trace("[ORIENTATION] state -> multiWindow=" + isMultiWindow
 			+ " window=" + DisplayServer.WindowGetSize()
 			+ " screen=" + DisplayServer.ScreenGetSize()
 			+ " requestedRaw=" + (int)DisplayServer.ScreenGetOrientation());
@@ -102,10 +102,10 @@ public partial class AndroidWindowOrientationController : Node
 		}
 		bool landscapeRequest = request == OrientationRequest.SensorLandscape;
 		lastRequestedLandscape = landscapeRequest;
-		MobileLayoutDiagnostics.PublishOrientation("[ORIENTATION] 请求方向 → reason=" + reason
-			+ " target=" + target
-			+ " requestedBefore=" + before
-			+ " windowBefore=" + windowBefore);
+		MobileLayoutDiagnostics.PublishOrientation("[ORIENTATION] request -> reason=" + reason
+				+ " target=" + target
+				+ " requestedBefore=" + before
+				+ " windowBefore=" + windowBefore);
 		// 结果观测：2 秒后按窗口真实宽高比判定（ScreenGetOrientation 在 Android 只是请求值映射）。
 		GetTree().CreateTimer(2.0).Timeout += () => ReportResult(reason, windowBefore, landscapeRequest);
 	}
@@ -130,11 +130,11 @@ public partial class AndroidWindowOrientationController : Node
 			// 退出小窗恢复可旋转：不再判定成败，只记录窗口事实。
 			status = windowAfter.X > windowAfter.Y ? "restored_landscape" : "restored_portrait";
 		}
-		MobileLayoutDiagnostics.PublishOrientation("[ORIENTATION] 请求结果 → reason=" + reason
-			+ " windowBefore=" + windowBefore
-			+ " windowAfter=" + windowAfter
-			+ " requestedAfter=" + requestedAfter
-			+ " status=" + status);
+		MobileLayoutDiagnostics.PublishOrientation("[ORIENTATION] result -> reason=" + reason
+				+ " windowBefore=" + windowBefore
+				+ " windowAfter=" + windowAfter
+				+ " requestedAfter=" + requestedAfter
+				+ " status=" + status);
 	}
 
 	static bool TryQueryMultiWindow(out bool isInMultiWindow)

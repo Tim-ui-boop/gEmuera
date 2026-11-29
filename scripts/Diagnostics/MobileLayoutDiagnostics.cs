@@ -35,7 +35,7 @@ public static class MobileLayoutDiagnostics
 		if (bootLogged || !Enabled)
 			return;
 		bootLogged = true;
-		Emit("UI.LAYOUT.BOOT", EmueraLogLevel.Info, "[VIEWPORT] 布局诊断启动 → build=" + BuildTag
+		Emit("UI.LAYOUT.BOOT", EmueraLogLevel.Info, "[VIEWPORT] layout diagnostics boot -> build=" + BuildTag
 			+ " android=" + (OS.GetName() == "Android")
 			+ " debug_build=" + OS.IsDebugBuild()
 			+ " engine=" + OS.GetVersion()

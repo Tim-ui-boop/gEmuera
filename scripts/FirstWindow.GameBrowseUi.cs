@@ -32,7 +32,7 @@ public partial class FirstWindow
 		browseButton.Text = MultiLanguage.Get("FirstWindow.BrowseGame", "浏览游戏目录…");
 		browseButton.TooltipText = MultiLanguage.Get(
 			"FirstWindow.BrowseGameTooltip",
-			"选择任意位置的游戏文件夹加入列表（按当前标签的兼容 profile 记录，可用高级兼容模式覆盖启动 profile）");
+			"Add a game folder from any location to the list (recorded with the current tab's compat profile; advanced compatibility mode can override the launch profile)");
 		browseButton.CustomMinimumSize = new Vector2(0, 44);
 		browseButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		browseButton.AddThemeFontSizeOverride("font_size", 15);
@@ -44,7 +44,7 @@ public partial class FirstWindow
 		removeManualGameButton.Text = MultiLanguage.Get("FirstWindow.RemoveManualGame", "移除");
 		removeManualGameButton.TooltipText = MultiLanguage.Get(
 			"FirstWindow.RemoveManualGameTooltip",
-			"把选中的手动添加条目从列表移除（只清启动器记录，不删除游戏文件）");
+			"Remove the selected manually-added entry from the list (clears the launcher record only; game files are not deleted)");
 		removeManualGameButton.CustomMinimumSize = new Vector2(96, 44);
 		removeManualGameButton.AddThemeFontSizeOverride("font_size", 15);
 		GEmueraTheme.ApplyButton(removeManualGameButton, GEmueraTheme.Surface, GEmueraTheme.Border);
@@ -113,7 +113,7 @@ public partial class FirstWindow
 		{
 			statusLabel.Text = MultiLanguage.Get(
 				"FirstWindow.NotEraGame",
-				"所选目录不是 era 游戏（需含 erb 与 csv/dat/resources 子目录）：") + "\n" + gameRoot;
+				"The selected folder is not an era game (needs erb and csv/dat/resources subfolders):") + "\n" + gameRoot;
 			return;
 		}
 

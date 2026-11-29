@@ -306,9 +306,9 @@ public partial class FirstWindow : Control
 		rail.SizeFlagsVertical = SizeFlags.ExpandFill;
 		rail.AddThemeConstantOverride("separation", 8);
 
-		gameTabButton = CreateRailButton(MultiLanguage.Get("FirstWindow.GameTab", "游戏"), () => SelectLauncherTab(LauncherTab.Game));
-		diagnosticsTabButton = CreateRailButton(MultiLanguage.Get("FirstWindow.DebugLogButton", "调试/日志"), () => SelectLauncherTab(LauncherTab.Diagnostics));
-		manualTabButton = CreateRailButton(MultiLanguage.Get("FirstWindow.ManualButton", "操作手册"), () => SelectLauncherTab(LauncherTab.Manual));
+		gameTabButton = CreateRailButton(MultiLanguage.Get("FirstWindow.GameTab", "Game"), () => SelectLauncherTab(LauncherTab.Game));
+		diagnosticsTabButton = CreateRailButton(MultiLanguage.Get("FirstWindow.DebugLogButton", "Debug / Logs"), () => SelectLauncherTab(LauncherTab.Diagnostics));
+		manualTabButton = CreateRailButton(MultiLanguage.Get("FirstWindow.ManualButton", "Manual"), () => SelectLauncherTab(LauncherTab.Manual));
 
 		rail.AddChild(gameTabButton);
 		rail.AddChild(diagnosticsTabButton);
@@ -397,7 +397,7 @@ public partial class FirstWindow : Control
 		content.AddThemeConstantOverride("separation", 14);
 		scroll.AddChild(content);
 
-		content.AddChild(CreateSectionTitle(MultiLanguage.Get("FirstWindow.ManualTitle", "操作手册")));
+		content.AddChild(CreateSectionTitle(MultiLanguage.Get("FirstWindow.ManualTitle", "Manual")));
 		content.AddChild(CreateManualMarkdown());
 		content.AddChild(CreateFeedbackTab());
 		content.AddChild(CreateProjectTab());
@@ -408,10 +408,20 @@ public partial class FirstWindow : Control
 	// 操作手册正文：MarkdownLabel 插件（addons/markdownlabel，扩展 RichTextLabel）
 	// 渲染 assets/text/manual.md（用户手写）。优先加载当前语言的 manual_<lang>.md，
 	// 缺失时回退 manual.md；多语言切换后由 LanguageChanged 订阅刷新。
+	RichTextLabel manualMarkdownLabel;
+
+	// 语言切换时同步重载手册（与其它 MultiLanguage 订阅一致）。
+	void RefreshManualMarkdown()
+	{
+		if (manualMarkdownLabel != null && GodotObject.IsInstanceValid(manualMarkdownLabel))
+			manualMarkdownLabel.Set("markdown_text", LoadManualMarkdown());
+	}
+
 	Control CreateManualMarkdown()
 	{
 		var script = GD.Load<GDScript>("res://addons/markdownlabel/markdownlabel.gd");
 		var label = (RichTextLabel)script.New();
+		manualMarkdownLabel = label;
 		label.Name = "ManualMarkdown";
 		label.FitContent = true;
 		label.ScrollActive = false;
@@ -421,12 +431,7 @@ public partial class FirstWindow : Control
 		label.AddThemeColorOverride("default_color", GEmueraTheme.TextPrimary);
 		label.AddThemeFontSizeOverride("normal_font_size", 15);
 		label.Set("markdown_text", LoadManualMarkdown());
-		// 语言切换时同步重载手册（与其它 MultiLanguage 订阅一致）。
-		MultiLanguage.LanguageChanged += () =>
-		{
-			if (GodotObject.IsInstanceValid(label))
-				label.Set("markdown_text", LoadManualMarkdown());
-		};
+		MultiLanguage.LanguageChanged += RefreshManualMarkdown;
 		return label;
 	}
 
@@ -599,16 +604,16 @@ public partial class FirstWindow : Control
 			body.Visible = !body.Visible;
 			collapseToggle.Text = MultiLanguage.Get(
 				"FirstWindow.CompatSettingsToggle",
-				"兼容设置") + (body.Visible ? " ▾" : " ▸");
+				"Compatibility Settings") + (body.Visible ? " ▾" : " ▸");
 		};
 
 		advancedCompatibilityToggle = new CheckButton();
 		advancedCompatibilityToggle.Text = MultiLanguage.Get(
 			"FirstWindow.AdvancedCompatibility",
-			"高级兼容模式");
+			"Advanced compatibility mode");
 		advancedCompatibilityToggle.TooltipText = MultiLanguage.Get(
 			"FirstWindow.AdvancedCompatibilityTooltip",
-			"只看引擎 profile（v24pure / erafl / snake …），不看具体是哪些 .dll。开启后可用下方下拉框覆盖本次启动的 profile；关闭时严格按游戏目录路由决定。这与下方\"兼容包\"列表是两件事。");
+			"Chooses the engine profile only (v24pure / erafl / snake ...), not which .dll files are used. When on, the dropdown below overrides the profile for this launch; when off, the profile is decided strictly by the game folder routing. This is separate from the compatibility pack list below.");
 		advancedCompatibilityToggle.ButtonPressed = AdvancedCompatibilityEnabled;
 		advancedCompatibilityToggle.CustomMinimumSize = new Vector2(0, 44);
 		advancedCompatibilityToggle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -619,7 +624,7 @@ public partial class FirstWindow : Control
 		compatibilityProfileOption = new OptionButton();
 		compatibilityProfileOption.TooltipText = MultiLanguage.Get(
 			"FirstWindow.CompatibilityProfileTooltip",
-			"基础引擎 profile，仅在\"高级兼容模式\"开启时生效。它以 v24pure 为基线，选中的兼容包会叠加在上面；这里选 erafl 等但与包不匹配时，本次启动会被拒载并回退。");
+			"Base engine profile. It only applies while Advanced compatibility mode is on. It runs on the v24pure baseline with the selected packs layered on top; picking erafl and similar while packs do not match causes this launch to be rejected and fall back.");
 		compatibilityProfileOption.CustomMinimumSize = new Vector2(180, 44);
 		compatibilityProfileOption.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		compatibilityProfileOption.AddThemeFontSizeOverride("font_size", 15);
@@ -648,7 +653,14 @@ public partial class FirstWindow : Control
 			ManualCoreProfileName = CoreProfileV24Pure;
 		SaveCompatibilitySettings();
 		if (compatibilityProfileOption != null)
+		{
+			// Keep the dropdown in sync when the toggle resets the profile,
+			// otherwise the hidden dropdown shows a stale selection next time.
+			compatibilityProfileOption.SetBlockSignals(true);
+			compatibilityProfileOption.Select(GetManualProfileOptionIndex());
+			compatibilityProfileOption.SetBlockSignals(false);
 			compatibilityProfileOption.Visible = enabled;
+		}
 		UpdateSelectedGameCompatibilityHint();
 	}
 
@@ -714,7 +726,7 @@ public partial class FirstWindow : Control
 			using Godot.FileAccess file = Godot.FileAccess.Open(mapPath, Godot.FileAccess.ModeFlags.Read);
 			if (file == null)
 			{
-				GenericUtils.Warn(EmueraLogCategory.UI, () => "Launcher: profile→pack 映射无法打开（忽略映射）。");
+				GenericUtils.Warn(EmueraLogCategory.UI, () => "Launcher: profile->pack map failed to open (ignoring map).");
 				return packProfileMap;
 			}
 			string json = file.GetAsText();
@@ -725,13 +737,13 @@ public partial class FirstWindow : Control
 			else
 			{
 				GenericUtils.Warn(EmueraLogCategory.UI,
-					() => "Launcher: profile→pack 映射解析失败（忽略映射，按内置 profile 启动）：" + string.Join("; ", errors));
+					() => "Launcher: profile->pack map parse failed (ignoring map, starting with built-in profile): " + string.Join("; ", errors));
 			}
 		}
 		catch (System.Exception exception)
 		{
 			GenericUtils.Warn(EmueraLogCategory.UI,
-				() => "Launcher: profile→pack 映射读取失败（忽略映射）：" + exception.Message);
+				() => "Launcher: profile->pack map read failed (ignoring map): " + exception.Message);
 		}
 		return packProfileMap;
 	}
@@ -830,9 +842,9 @@ public partial class FirstWindow : Control
 		{
 			GenericUtils.Warn(
 				EmueraLogCategory.UI,
-				() => "Launcher: CompatPack 注入 → 按游戏选择优先（game="
+				() => "Launcher: CompatPack injection -> per-game selection wins (game="
 					+ gEmuera.Diagnostics.DiagnosticLogRouter.RedactPath(gameRoot)
-					+ "，外部 GEMUERA_COMPAT_PACKS 仅作诊断输入，未生效）");
+					+ ", external GEMUERA_COMPAT_PACKS is diagnostics input only, not applied)");
 		}
 		System.Environment.SetEnvironmentVariable(
 			MinorShift.Emuera.Compatibility.CompatPackHost.EnabledPacksEnvironmentVariable,
@@ -929,6 +941,7 @@ public partial class FirstWindow : Control
 		GetViewport()?.SizeChanged -= OnLauncherViewportSizeChanged;
 		if (OS.GetName() == "Android")
 			GetTree().OnRequestPermissionsResult -= OnPermissionsResult;
+		MultiLanguage.LanguageChanged -= RefreshManualMarkdown;
 	}
 
 	void OnPermissionsResult(string permission, bool granted)
@@ -939,6 +952,10 @@ public partial class FirstWindow : Control
 
 	void OnPermissionRequestFallbackTimeout()
 	{
+		// The 2.5s SceneTreeTimer can fire after FirstWindow was freed
+		//(fast back-out during the permission prompt); guard the callback.
+		if (!GodotObject.IsInstanceValid(this))
+			return;
 		if (OS.GetName() == "Android" && androidPermissionCheckPending && !androidPermissionResultReceived)
 			ContinueAfterPermissionRequest();
 	}
@@ -1262,7 +1279,8 @@ public partial class FirstWindow : Control
 		{
 			AddScanMessage(
 				scanMessages,
-				$"兼容目录 profile 超过 {MaxCompatibilityProfilesPerRoot} 个，已忽略其余目录。");
+				string.Format(MultiLanguage.Get("FirstWindow.CompatTooManyProfiles",
+				"More than {0} profile folders under compat/; skipped remaining folders."), MaxCompatibilityProfilesPerRoot));
 		}
 
 		int profileCount = System.Math.Min(profileDirectoryNames.Count, MaxCompatibilityProfilesPerRoot);
@@ -1278,7 +1296,8 @@ public partial class FirstWindow : Control
 			{
 				AddScanMessage(
 					scanMessages,
-					$"兼容目录 compat/{profileId} 的游戏超过 {MaxGamesPerCompatibilityProfile} 个，已忽略其余目录。");
+					string.Format(MultiLanguage.Get("FirstWindow.CompatTooManyGames",
+				"More than {0} games under compat/{1}; skipped remaining folders."), MaxGamesPerCompatibilityProfile, profileId));
 			}
 
 			int gameCount = System.Math.Min(gameDirectoryNames.Count, MaxGamesPerCompatibilityProfile);
@@ -1298,7 +1317,8 @@ public partial class FirstWindow : Control
 				{
 					AddScanMessage(
 						scanMessages,
-						$"兼容目录 compat/{profileId}/{gameDirectoryName} 不是有效游戏目录，已跳过（不递归扫描）。");
+						string.Format(MultiLanguage.Get("FirstWindow.CompatInvalidGameDir",
+				"compat/{0}/{1} is not a valid Era game folder; skipped."), profileId, gameDirectoryName));
 					continue;
 				}
 
@@ -1325,20 +1345,23 @@ public partial class FirstWindow : Control
 				profileDirectoryName.ToLowerInvariant(),
 				System.StringComparison.Ordinal))
 		{
-			AddScanMessage(scanMessages, $"兼容目录 {profileDirectoryName} 必须使用小写 profile id，已跳过。");
+			AddScanMessage(scanMessages, string.Format(MultiLanguage.Get("FirstWindow.CompatMustBeLowercase",
+			"compat/{0} must use a lowercase profile ID; skipped."), profileDirectoryName));
 			return false;
 		}
 
 		if (string.Equals(profileDirectoryName, CoreProfileV24Pure, System.StringComparison.Ordinal)
 			|| string.Equals(profileDirectoryName, CoreProfileSnake, System.StringComparison.Ordinal))
 		{
-			AddScanMessage(scanMessages, $"兼容目录 {profileDirectoryName} 是保留 launcher lane，已跳过。");
+			AddScanMessage(scanMessages, string.Format(MultiLanguage.Get("FirstWindow.CompatReservedLane",
+			"compat/{0} is a reserved launcher lane; skipped."), profileDirectoryName));
 			return false;
 		}
 
 		if (!DirectoryRouteProfileCatalog.TryResolve(profileDirectoryName, out CompatibilityProfileDefinition definition))
 		{
-			AddScanMessage(scanMessages, $"不支持的兼容目录 {profileDirectoryName}，已跳过其中游戏。");
+			AddScanMessage(scanMessages, string.Format(MultiLanguage.Get("FirstWindow.CompatUnsupportedProfile",
+			"Unsupported compat profile folder {0}; skipped its games."), profileDirectoryName));
 			return false;
 		}
 
@@ -1503,8 +1526,10 @@ public partial class FirstWindow : Control
 			return;
 
 		startButton.Disabled = false;
-		UpdateSelectedGameCompatibilityHint(entry);
+		// Load the new game's pack selection BEFORE building the status hint,
+		// otherwise the hint counts the previous game's checkbox state.
 		LoadCompatPackEditForGame(entry);
+		UpdateSelectedGameCompatibilityHint(entry);
 		UpdateRemoveManualGameButtonState();
 	}
 

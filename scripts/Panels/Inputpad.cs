@@ -67,12 +67,14 @@ public partial class Inputpad : Control
 		inputField = new LineEdit();
 		inputField.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		inputField.CustomMinimumSize = new Vector2(0, 48);
+		inputField.AddThemeFontSizeOverride("font_size", 16);
 		inputField.TextSubmitted += OnTextSubmitted;
 		hbox.AddChild(inputField);
 
 		confirmBtn = new Button();
 		confirmBtn.Text = MultiLanguage.Get("Inputpad.Confirm", "OK");
 		confirmBtn.CustomMinimumSize = new Vector2(64, 48);
+		confirmBtn.AddThemeFontSizeOverride("font_size", 15);
 		EmueraContent.StyleButton(confirmBtn);
 		confirmBtn.Pressed += OnConfirm;
 		hbox.AddChild(confirmBtn);
@@ -80,6 +82,7 @@ public partial class Inputpad : Control
 		repeatBtn = new Button();
 		repeatBtn.Text = MultiLanguage.Get("Inputpad.Repeat", "Repeat");
 		repeatBtn.CustomMinimumSize = new Vector2(82, 48);
+		repeatBtn.AddThemeFontSizeOverride("font_size", 15);
 		EmueraContent.StyleButton(repeatBtn);
 		repeatBtn.Pressed += OnRepeat;
 		hbox.AddChild(repeatBtn);
@@ -136,8 +139,8 @@ public partial class Inputpad : Control
 			float bottomInset = BottomMargin + keyboardHeight;
 			var width = Mathf.Max(1, viewportSize.X - left - right);
 			panel.Position = new Vector2(left, Mathf.Max(0, viewportSize.Y - bottomInset - PanelHeight));
+			panel.CustomMinimumSize = new Vector2(0, PanelHeight);
 			panel.Size = new Vector2(width, PanelHeight);
-			panel.CustomMinimumSize = panel.Size;
 		}
 		finally
 		{

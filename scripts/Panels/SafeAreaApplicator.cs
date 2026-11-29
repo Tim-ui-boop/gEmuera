@@ -95,6 +95,8 @@ public partial class SafeAreaApplicator : Node
     void OnViewportSizeChanged()
     {
         Apply();
+        // Android updates DisplayServer.GetDisplaySafeArea() asynchronously after rotation.
+        CallDeferred(nameof(Apply));
     }
 
     /// <summary>

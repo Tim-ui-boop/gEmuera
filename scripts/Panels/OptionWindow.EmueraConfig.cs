@@ -85,12 +85,12 @@ public partial class OptionWindow
 		emueraConfigBody.AddChild(actionRow);
 
 		emueraConfigReloadButton = CreateEmueraConfigActionButton(
-			"OptionWindow.EmueraConfigReload", "重新加载配置");
+			"OptionWindow.EmueraConfigReload", "Reload Config");
 		emueraConfigReloadButton.Pressed += OnEmueraConfigReloadPressed;
 		actionRow.AddChild(emueraConfigReloadButton);
 
 		emueraConfigOpenDirButton = CreateEmueraConfigActionButton(
-			"OptionWindow.EmueraConfigOpenDir", "打开配置目录");
+			"OptionWindow.EmueraConfigOpenDir", "Open Config Folder");
 		emueraConfigOpenDirButton.Pressed += OnEmueraConfigOpenDirPressed;
 		actionRow.AddChild(emueraConfigOpenDirButton);
 
@@ -100,7 +100,7 @@ public partial class OptionWindow
 		emueraConfigHintLabel.AddThemeFontSizeOverride("font_size", 12);
 		emueraConfigHintLabel.AddThemeColorOverride("font_color", GEmueraTheme.TextSecondary);
 		emueraConfigHintLabel.Text = MultiLanguage.Get("OptionWindow.EmueraConfigHint",
-			"修改会写入游戏目录 emuera.config；部分项需重新开始游戏才生效");
+			"Edits are written to emuera.config in the game folder; some options take effect only after restarting the game.");
 		emueraConfigBody.AddChild(emueraConfigHintLabel);
 
 		var scroll = new ScrollContainer();
@@ -350,13 +350,13 @@ public partial class OptionWindow
 			RefreshEmueraConfigFoldButtonText(emueraConfigFoldButton.ButtonPressed);
 		if (emueraConfigReloadButton != null)
 			emueraConfigReloadButton.Text = MultiLanguage.Get(
-				"OptionWindow.EmueraConfigReload", "重新加载配置");
+				"OptionWindow.EmueraConfigReload", "Reload Config");
 		if (emueraConfigOpenDirButton != null)
 			emueraConfigOpenDirButton.Text = MultiLanguage.Get(
-				"OptionWindow.EmueraConfigOpenDir", "打开配置目录");
+				"OptionWindow.EmueraConfigOpenDir", "Open Config Folder");
 		if (emueraConfigHintLabel != null)
 			emueraConfigHintLabel.Text = MultiLanguage.Get("OptionWindow.EmueraConfigHint",
-				"修改会写入游戏目录 emuera.config；部分项需重新开始游戏才生效");
+				"Edits are written to emuera.config in the game folder; some options take effect only after restarting the game.");
 	}
 
 	void RefreshEmueraConfigFoldButtonText(bool expanded)

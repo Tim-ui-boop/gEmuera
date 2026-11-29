@@ -56,6 +56,7 @@ public partial class Scalepad : Control
         var oneBtn = new Button();
         oneBtn.Text = "1:1";
         oneBtn.CustomMinimumSize = new Vector2(60, 44);
+        oneBtn.AddThemeFontSizeOverride("font_size", 15);
         EmueraContent.StyleButton(oneBtn);
         oneBtn.Pressed += () => SetScale(1.0f);
         hbox.AddChild(oneBtn);
@@ -63,6 +64,7 @@ public partial class Scalepad : Control
         fitBtn = new Button();
         fitBtn.Text = MultiLanguage.Get("Scalepad.AutoFit", "Fit");
         fitBtn.CustomMinimumSize = new Vector2(60, 44);
+        fitBtn.AddThemeFontSizeOverride("font_size", 15);
         EmueraContent.StyleButton(fitBtn);
         fitBtn.Pressed += OnAutoFit;
         hbox.AddChild(fitBtn);
@@ -81,6 +83,7 @@ public partial class Scalepad : Control
         valueLabel = new Label();
         valueLabel.Text = "1.0x";
         valueLabel.CustomMinimumSize = new Vector2(54, 44);
+        valueLabel.AddThemeFontSizeOverride("font_size", 15);
         valueLabel.VerticalAlignment = VerticalAlignment.Center;
         valueLabel.HorizontalAlignment = HorizontalAlignment.Right;
         hbox.AddChild(valueLabel);
@@ -111,8 +114,8 @@ public partial class Scalepad : Control
             Size = viewportSize;
             var width = Mathf.Max(1, viewportSize.X - SideMargin * 2);
             panel.Position = new Vector2(SideMargin, Mathf.Max(0, viewportSize.Y - BottomMargin - PanelHeight));
+            panel.CustomMinimumSize = new Vector2(0, PanelHeight);
             panel.Size = new Vector2(width, PanelHeight);
-            panel.CustomMinimumSize = panel.Size;
         }
         finally
         {

@@ -10,6 +10,12 @@ public partial class PrototypeStatusView : CanvasLayer
 
     public override void _Ready()
     {
+        bool showPrototypeOverlay = string.Equals(
+            System.Environment.GetEnvironmentVariable("GEMUERA_SHOW_PROTOTYPE_OVERLAY"),
+            "1",
+            System.StringComparison.Ordinal);
+        Visible = showPrototypeOverlay;
+
         var panel = new PanelContainer();
         panel.SetAnchorsPreset(Control.LayoutPreset.TopRight);
         panel.Position = new Vector2(-360, 12);

@@ -168,7 +168,7 @@ namespace uEmuera.Forms
     {
         public static DialogResult Show(string text)
         {
-            return Show(text, "提示");
+            return Show(text, MultiLanguage.Get("MsgBox.Notice", "Notice"));
         }
         public static DialogResult Show(string text, string caption)
         {

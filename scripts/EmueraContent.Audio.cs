@@ -268,15 +268,23 @@ public partial class EmueraContent : Control
 			GenericUtils.NotifyBgmPlaybackFailed(path);
 			return;
 		}
-		// 与同步路径一致：BGM 恒为 loop=true。
+		// Match the synchronous path: BGM is always loop=true.
 		ApplyAudioStreamLoop(stream, true);
-		// 并入 N2 缓存，后续同 path 播放（BGM/SFX）直接命中。
-		audioStreamCache[new AudioStreamCacheKey(path, true)] = new AudioStreamCacheEntry
+		// Merge into the cache with the same budget/eviction rules as the
+		// synchronous path, so an async BGM load cannot bypass the cache cap.
+		long estimatedBytes = EstimateAudioStreamBytes(path, stream);
+		long budget = OS.HasFeature("mobile") ? MobileAudioStreamCacheBudgetBytes : DesktopAudioStreamCacheBudgetBytes;
+		if (estimatedBytes <= budget)
 		{
-			Stream = stream,
-			LastUsedMs = Time.GetTicksMsec(),
-			EstimatedBytes = EstimateAudioStreamBytes(path, stream)
-		};
+			ulong nowMs = Time.GetTicksMsec();
+			EvictAudioStreamCacheEntries(nowMs, estimatedBytes);
+			audioStreamCache[new AudioStreamCacheKey(path, true)] = new AudioStreamCacheEntry
+			{
+				Stream = stream,
+				LastUsedMs = nowMs,
+				EstimatedBytes = estimatedBytes
+			};
+		}
 		StartBgmStream(stream, path);
 	}
 

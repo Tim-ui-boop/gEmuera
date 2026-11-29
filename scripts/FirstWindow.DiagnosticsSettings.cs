@@ -220,7 +220,7 @@ public partial class FirstWindow : Control
 		var toggle = new CheckButton();
 		toggle.Text = text;
 		toggle.ButtonPressed = pressed;
-		toggle.CustomMinimumSize = new Vector2(0, 40);
+		toggle.CustomMinimumSize = new Vector2(0, 44);
 		toggle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		toggle.AddThemeFontSizeOverride("font_size", 15);
 		if (onToggled != null)
@@ -311,7 +311,8 @@ public partial class FirstWindow : Control
 		var config = diagnosticsLoggingConfig;
 		if (config == null)
 		{
-			SetDiagnosticsStatus(MultiLanguage.Get("FirstWindow.DiagnosticsNotReady", "诊断系统尚未初始化，无法保存。"));
+			SetDiagnosticsStatus(MultiLanguage.Get("FirstWindow.DiagnosticsSaveNotReady",
+				"Diagnostics not initialized; cannot save settings."));
 			return;
 		}
 
@@ -343,7 +344,7 @@ public partial class FirstWindow : Control
 
 		if (!RuntimeDiagnosticsConfigWriter.SaveUserConfig(config, out string path, out string error))
 		{
-			SetDiagnosticsStatus(MultiLanguage.Get("FirstWindow.DebugSaveFailed", "保存失败：") + error);
+			SetDiagnosticsStatus(MultiLanguage.Get("FirstWindow.DebugSaveFailed", "Save failed:") + " " + error);
 			return;
 		}
 
@@ -354,18 +355,18 @@ public partial class FirstWindow : Control
 		string message;
 		if (hotReloaded)
 		{
-			message = MultiLanguage.Get("FirstWindow.DebugSavedApplied", "设置已保存并热重载")
-				+ "：" + displayPath;
+			message = MultiLanguage.Get("FirstWindow.DebugSavedApplied", "Settings saved and hot-reloaded")
+				+ ": " + displayPath;
 		}
 		else
 		{
 			message = string.IsNullOrEmpty(reloadError)
-				? MultiLanguage.Get("FirstWindow.DebugSavedLater", "设置已保存，将在下次进入游戏时生效")
-					+ "：" + displayPath
-				: MultiLanguage.Get("FirstWindow.DebugSaveFailed", "保存失败：") + reloadError;
+				? MultiLanguage.Get("FirstWindow.DebugSavedLater", "Settings saved; will take effect on next game launch")
+					+ ": " + displayPath
+				: MultiLanguage.Get("FirstWindow.DebugSaveFailed", "Save failed:") + " " + reloadError;
 		}
 		if (switchedToCustom)
-			message += "；quick_debug 已自动切到 custom";
+			message += MultiLanguage.Get("FirstWindow.DebugQuickDebugSwitched", "; quick_debug was switched to custom");
 		SetDiagnosticsStatus(message);
 	}
 

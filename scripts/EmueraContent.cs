@@ -33,7 +33,7 @@ public partial class EmueraContent : Control
 
 	// Overlay and tool UI. These are Canvas/Control overlays above the console and
 	// should not own emuera state directly.
-	HBoxContainer menuBar;
+	GridContainer menuBar;
 	SafeAreaApplicator menuSafeArea;
 	Inputpad inputpad;
 	QuickButtons quickButtons;
@@ -439,7 +439,7 @@ public partial class EmueraContent : Control
 	Control rootContent;
 	CanvasLayer menuLayer;
 	HBoxContainer menuRoot;
-	HBoxContainer menuExpandedBar;
+	GridContainer menuExpandedBar;
 	bool menuExpanded = false;
 	TextureButton inputMenuButton;
 	TextureButton quickMenuButton;
@@ -948,8 +948,10 @@ public partial class EmueraContent : Control
 		menuPanel.Visible = false;
 		menuRoot.AddChild(menuPanel);
 
-		menuExpandedBar = new HBoxContainer();
-		menuExpandedBar.AddThemeConstantOverride("separation", 6);
+		menuExpandedBar = new GridContainer();
+		menuExpandedBar.Columns = OS.GetName() == "Android" ? 4 : 6;
+		menuExpandedBar.AddThemeConstantOverride("h_separation", 6);
+		menuExpandedBar.AddThemeConstantOverride("v_separation", 6);
 		menuPanel.AddChild(menuExpandedBar);
 
 		menuBar = menuExpandedBar;
@@ -6236,7 +6238,7 @@ public partial class EmueraContent : Control
 	// Return to the first scene after confirming the emuera worker is idle.
 	void OnBackPressed()
 	{
-		if (EmueraThread.instance.Running())
+		if (EmueraThread.instance?.Running() == true)
 		{
 			ShowMessageBox(
 				MultiLanguage.Get("[Wait]", "Wait"),
@@ -6248,7 +6250,7 @@ public partial class EmueraContent : Control
 			MultiLanguage.Get("[BackMenuContent]", "Return to menu?"),
 			() =>
 			{
-				EmueraThread.instance.End();
+				EmueraThread.instance?.End();
 				GetTree().ChangeSceneToFile("res://assets/scenes/first_window.tscn");
 			});
 	}
@@ -6256,7 +6258,7 @@ public partial class EmueraContent : Control
 	// Restart the current game scene after user confirmation.
 	void OnRestartPressed()
 	{
-		if (EmueraThread.instance.Running())
+		if (EmueraThread.instance?.Running() == true)
 		{
 			ShowMessageBox(
 				MultiLanguage.Get("[Wait]", "Wait"),
@@ -6405,7 +6407,7 @@ public partial class EmueraContent : Control
 	// Ask the core to return to the title screen after confirmation.
 	void OnGotoTitlePressed()
 	{
-		if (EmueraThread.instance.Running())
+		if (EmueraThread.instance?.Running() == true)
 		{
 			ShowMessageBox(
 				MultiLanguage.Get("[Wait]", "Wait"),
@@ -6433,7 +6435,7 @@ public partial class EmueraContent : Control
 	// 因此“取消”分支天然回到游戏。
 	void RequestExitWithConfirmation()
 	{
-		if (EmueraThread.instance.Running())
+		if (EmueraThread.instance?.Running() == true)
 		{
 			ShowMessageBox(
 				MultiLanguage.Get("[Wait]", "Wait"),
@@ -6984,7 +6986,7 @@ public partial class EmueraContent : Control
 			var dragVbar = scrollContainer.GetVScrollBar();
 			int dragMax = Mathf.RoundToInt(Mathf.Max(0.0f, dragVbar.MaxValue - dragVbar.Page));
 			int dragMathMax = GetMaxContentVerticalScroll();
-			MobileLayoutDiagnostics.Trace("[SCROLL] 拖动结束 → scrollY=" + scrollContainer.ScrollVertical
+			MobileLayoutDiagnostics.Trace("[SCROLL] drag ended -> scrollY=" + scrollContainer.ScrollVertical
 				+ " vbarMax=" + dragMax
 				+ " mathMaxY=" + dragMathMax
 				+ " atBottom=" + (scrollContainer.ScrollVertical >= Mathf.Min(dragMax, dragMathMax) - 2));

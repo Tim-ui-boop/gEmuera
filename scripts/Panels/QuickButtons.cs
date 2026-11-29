@@ -59,7 +59,7 @@ public partial class QuickButtons : CanvasLayer
 	const string QuickFloatingKey = "QuickFloating";
 	const string QuickFloatingXKey = "QuickFloatingX";
 	const string QuickFloatingYKey = "QuickFloatingY";
-	const int FloatingDragBarHeight = 26;
+	const int FloatingDragBarHeight = 40;
 	const int DefaultQuickButtonFontSize = 12;
 	const int DefaultQuickButtonWidth = 90;
 	public const int MinQuickButtonFontSize = 8;
@@ -371,6 +371,16 @@ public partial class QuickButtons : CanvasLayer
 	{
 		var viewportSize = GetViewport().GetVisibleRect().Size;
 		return Mathf.Max(0, viewportSize.Y - (safeRect.Position.Y + safeRect.Size.Y));
+	}
+
+	float GetSafeLeftInset(Rect2 safeRect)
+	{
+		return Mathf.Max(0, safeRect.Position.X);
+	}
+
+	float GetSafeTopInset(Rect2 safeRect)
+	{
+		return Mathf.Max(0, safeRect.Position.Y);
 	}
 
 	public override void _Process(double delta)
@@ -1135,8 +1145,10 @@ public partial class QuickButtons : CanvasLayer
 		var safeRect = GetSafeRect();
 		float rightMargin = 20 + GetSafeRightInset(safeRect);
 		float bottomMargin = 20 + GetSafeBottomInset(safeRect);
-		float leftMargin = 20;
-		float topMargin = 20;
+		// Left/top insets matter too when the panel is flipped to the left/top
+		// side; otherwise the notch/rounded corner would overlap the panel.
+		float leftMargin = 20 + GetSafeLeftInset(safeRect);
+		float topMargin = 20 + GetSafeTopInset(safeRect);
 
 		// 水平锚点：默认贴右（面板在右下角），翻转/悬浮 → 贴左。
 		// 宽度调节条始终在面板内侧（贴右 → 拉条在左；贴左 → 拉条在右），
@@ -1201,7 +1213,7 @@ public partial class QuickButtons : CanvasLayer
 				safeRect.Position.X + safeRect.Size.X - width - 20,
 				safeRect.Position.Y + safeRect.Size.Y - height - barHeight - 20);
 		}
-		float maxX = Mathf.Max(safeRect.Position.X, safeRect.Position.X + safeRect.Size.X - width);
+		float maxX = Mathf.Max(safeRect.Position.X, safeRect.Position.X + safeRect.Size.X - width - ResizeHandleWidth);
 		float maxY = Mathf.Max(safeRect.Position.Y, safeRect.Position.Y + safeRect.Size.Y - height - barHeight);
 		pos.X = Mathf.Clamp(pos.X, safeRect.Position.X, maxX);
 		pos.Y = Mathf.Clamp(pos.Y, safeRect.Position.Y, maxY);

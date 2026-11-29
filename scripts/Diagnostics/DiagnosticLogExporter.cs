@@ -33,7 +33,7 @@ namespace gEmuera.Diagnostics
 		{
 			return TryGetCurrentGameDirectory(out string gameDirectory, out _)
 				? gameDirectory
-				: "尚未进入游戏主场景，未确定启动游戏目录";
+				: MultiLanguage.Get("DiagnosticLog.NoGameSelected", "No game launched yet");
 		}
 
 		public static string ResolvePathForDisplay(string path)

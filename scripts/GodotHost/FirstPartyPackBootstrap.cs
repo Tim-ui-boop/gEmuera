@@ -28,7 +28,7 @@ public static class FirstPartyPackBootstrap
             if (storage == null)
             {
                 global::GenericUtils.Info(
-                    "[LOAD] 等待存储权限后释放内置兼容包（Android 未授予所有文件访问）。");
+                    "[LOAD] waiting for storage permission before extracting built-in packs (Android all-files access not granted).");
                 return;
             }
         }
@@ -41,7 +41,7 @@ public static class FirstPartyPackBootstrap
         using var source = DirAccess.Open(SourceRoot);
         if (source == null)
         {
-            global::GenericUtils.Info("[LOAD] 内置兼容包 staging 缺省（" + SourceRoot + "）：跳过释放。");
+            global::GenericUtils.Info("[LOAD] built-in pack staging missing (" + SourceRoot + "): skipping extraction.");
             return;
         }
         source.IncludeHidden = false;
@@ -49,13 +49,13 @@ public static class FirstPartyPackBootstrap
         {
             if (!GEmuera.Core.Compatibility.Packs.CompatPackBundleInstaller.IsValidPackId(packId))
             {
-                global::GenericUtils.Warn("[LOAD] 内置兼容包 staging 子目录非法，已跳过：" + packId);
+                global::GenericUtils.Warn("[LOAD] invalid built-in pack staging subdirectory, skipped: " + packId);
                 continue;
             }
             string dllResPath = SourceRoot + "/" + packId + "/" + packId + ".dll";
             if (!FileAccess.FileExists(dllResPath))
             {
-                global::GenericUtils.Warn("[LOAD] 内置兼容包 staging 缺少主 DLL：" + dllResPath);
+                global::GenericUtils.Warn("[LOAD] built-in pack staging missing main DLL: " + dllResPath);
                 continue;
             }
             byte[] bytes = FileAccess.GetFileAsBytes(dllResPath);
@@ -65,7 +65,7 @@ public static class FirstPartyPackBootstrap
 
         if (payloads.Count == 0)
         {
-            global::GenericUtils.Info("[LOAD] 内置兼容包 staging 为空：跳过释放。");
+            global::GenericUtils.Info("[LOAD] built-in pack staging empty: skipping extraction.");
             return;
         }
 
@@ -82,7 +82,7 @@ public static class FirstPartyPackBootstrap
             return;
         }
 
-        global::GenericUtils.Warn(summary + "；失败原因：" + string.Join("; ", result.Errors)
-            + "（相关 profile 将按映射预检失败回退 v24 基线）。");
+        global::GenericUtils.Warn(summary + "; failure reasons: " + string.Join("; ", result.Errors)
+			+ " (affected profiles fall back to the v24 baseline per the mapping precheck).");
     }
 }

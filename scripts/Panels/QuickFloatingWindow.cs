@@ -78,11 +78,20 @@ public partial class QuickFloatingWindow : Window
 		// 标题栏 ✕ 走 Godot CloseRequested：仅隐藏悬浮窗（保留系统菜单入口），
 		// 与 quick 面板显隐状态保持一致。
 		CloseRequested += OnCloseRequested;
+		MultiLanguage.LanguageChanged += OnLanguageChanged;
 		if (quick != null)
 		{
 			quick.PadShown += OnPadShown;
 			quick.PadHidden += OnPadHidden;
+			if (quick.IsShow)
+				OnPadShown();
 		}
+	}
+
+	void OnLanguageChanged()
+	{
+		if (GodotObject.IsInstanceValid(this))
+			Title = MultiLanguage.Get("QuickFloatingWindow.Title", "Quick");
 	}
 
 	public override void _ExitTree()
@@ -90,6 +99,7 @@ public partial class QuickFloatingWindow : Window
 		SavePosition();
 		// 兜底退订（DetachQuick 之外的销毁路径，如场景卸载）。
 		CloseRequested -= OnCloseRequested;
+		MultiLanguage.LanguageChanged -= OnLanguageChanged;
 		if (quick != null)
 		{
 			quick.PadShown -= OnPadShown;

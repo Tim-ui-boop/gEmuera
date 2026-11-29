@@ -165,7 +165,7 @@ public partial class OptionWindow : Control
 		bool paddingAdjustAvailable = OS.HasFeature("mobile");
 		string paddingHint = MultiLanguage.Get(
 			"OptionWindow.GameViewPaddingHint",
-			"仅移动端生效：正值增加留白、负值减少留白，用于修正全面屏/曲面屏左右安全区显示异常。");
+			"Mobile only: positive values add padding and negative values remove it; use when the safe-area padding on full-screen or curved-edge phones displays incorrectly.");
 
 		var leftPaddingRow = CreateRow(displayGroup, out gameViewLeftPaddingLabel);
 		gameViewLeftPaddingSlider = new HSlider();
@@ -222,6 +222,13 @@ public partial class OptionWindow : Control
 		resolutionOption.ItemSelected += OnResolutionSelected;
 		resolutionOption.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		resRow.AddChild(resolutionOption);
+		// Resolution is a no-op on Android (ResolutionHelper.Apply returns early);
+		// hide the row instead of exposing a dead control.
+		if (OS.GetName() == "Android")
+		{
+			resLabel.Visible = false;
+			resolutionOption.Visible = false;
+		}
 
 		var fpsRow = CreateRow(displayGroup, out fpsLabel);
 		frameRateOption = new OptionButton();
@@ -549,7 +556,7 @@ public partial class OptionWindow : Control
 		if (gameViewPaddingHintLabel != null)
 			gameViewPaddingHintLabel.Text = MultiLanguage.Get(
 				"OptionWindow.GameViewPaddingHint",
-				"仅移动端生效：正值增加留白、负值减少留白，用于修正全面屏/曲面屏左右安全区显示异常。");
+				"Mobile only: positive values add padding and negative values remove it; use when the safe-area padding on full-screen or curved-edge phones displays incorrectly.");
 		if (resLabel != null)
 			resLabel.Text = MultiLanguage.Get("OptionWindow.Resolution", "Resolution");
 		if (fpsLabel != null)

@@ -39,7 +39,7 @@ public partial class EmueraContent : Control
 				? Mathf.RoundToInt(Mathf.Max(0.0f, bar.MaxValue - bar.Page))
 				: -1;
 		}
-		MobileLayoutDiagnostics.Trace("[VIEWPORT] 视口变化 → window=" + DisplayServer.WindowGetSize()
+		MobileLayoutDiagnostics.Trace("[VIEWPORT] viewport changed -> window=" + DisplayServer.WindowGetSize()
 			+ " viewport=" + (GetViewport()?.GetVisibleRect().Size ?? Vector2.Zero)
 			+ " scrollSize=" + (scrollContainer != null ? scrollContainer.Size : Vector2.Zero)
 			+ " safe=" + ContentSafeRect
@@ -58,7 +58,7 @@ public partial class EmueraContent : Control
 		if (Config.WindowX > 0 && Config.WindowY > 0)
 		{
 			mobileViewportPolicyRetryActive = false;
-			MobileLayoutDiagnostics.Trace("[VIEWPORT] 配置就绪 → 补应用移动端布局 config=" + Config.WindowX + "x" + Config.WindowY);
+			MobileLayoutDiagnostics.Trace("[VIEWPORT] config ready -> applying mobile layout config=" + Config.WindowX + "x" + Config.WindowY);
 			MarkViewportLayoutDirty();
 			ScheduleViewportLayoutApply();
 			return;
@@ -66,7 +66,7 @@ public partial class EmueraContent : Control
 		if (Time.GetTicksMsec() > mobileViewportPolicyRetryDeadlineMs)
 		{
 			mobileViewportPolicyRetryActive = false;
-			MobileLayoutDiagnostics.Warn("[VIEWPORT] 配置等待超时 → 未能应用移动端布局");
+			MobileLayoutDiagnostics.Warn("[VIEWPORT] config wait timed out -> mobile layout not applied");
 		}
 	}
 
@@ -160,23 +160,23 @@ public partial class EmueraContent : Control
 		scrollContainer.ScrollVertical = target;
 		RememberDesiredContentScroll(targetHorizontal, target);
 		if (MobileLayoutDiagnostics.Wanted)
-		{
-			MobileLayoutDiagnostics.PublishLayout("[VIEWPORT] 视口应用 → window=" + DisplayServer.WindowGetSize()
-				+ " self=" + Size
-				+ " root=" + (rootContent != null ? rootContent.Size : Vector2.Zero)
-				+ " scroll=" + scrollContainer.Size
-				+ " scrollMin=" + scrollContainer.GetCombinedMinimumSize()
-				+ " safe=" + ContentSafeRect
-				+ " scale=" + contentScale.ToString("0.###"));
-			MobileLayoutDiagnostics.PublishScroll("[SCROLL] 滚动对账 → layoutY=" + layoutY
-				+ " scaledExtentY=" + scaledExtentY
-				+ " viewportY=" + viewportY
-				+ " engineMax=" + engineMax
-				+ " nextMax=" + nextMax
-				+ " target=" + target
-				+ " atBottom=" + wasAtBottom
-				+ " status=" + (target == nextMax || !wasAtBottom ? "ok" : "short"));
-		}
+			{
+				MobileLayoutDiagnostics.PublishLayout("[VIEWPORT] applied -> window=" + DisplayServer.WindowGetSize()
+					+ " self=" + Size
+					+ " root=" + (rootContent != null ? rootContent.Size : Vector2.Zero)
+					+ " scroll=" + scrollContainer.Size
+					+ " scrollMin=" + scrollContainer.GetCombinedMinimumSize()
+					+ " safe=" + ContentSafeRect
+					+ " scale=" + contentScale.ToString("0.###"));
+				MobileLayoutDiagnostics.PublishScroll("[SCROLL] reconciled -> layoutY=" + layoutY
+					+ " scaledExtentY=" + scaledExtentY
+					+ " viewportY=" + viewportY
+					+ " engineMax=" + engineMax
+					+ " nextMax=" + nextMax
+					+ " target=" + target
+					+ " atBottom=" + wasAtBottom
+					+ " status=" + (target == nextMax || !wasAtBottom ? "ok" : "short"));
+			}
 	}
 
 	// 排障面板：设置开启时挂一个左上角浮层（默认不创建、不渲染、不改布局）。

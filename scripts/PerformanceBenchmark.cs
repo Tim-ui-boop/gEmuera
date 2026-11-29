@@ -51,23 +51,23 @@ public partial class PerformanceBenchmark : Node
     {
         if (running)
         {
-            GenericUtils.Error("Benchmark: 拒绝重复运行 → 已在运行中");
+            GenericUtils.Error("Benchmark: duplicate run rejected -> already running");
             return;
         }
 
         running = true;
         results.Clear();
 
-        GenericUtils.PerfTrace("PERF.BENCH.START", () => "gEmuera 性能基准测试开始");
+        GenericUtils.PerfTrace("PERF.BENCH.START", () => "gEmuera performance benchmark started");
 
         // 场景 1: 大量文本输出
-        await RunBenchmark("大量文本输出", CreateLargeTextScript(1000));
+        await RunBenchmark("Large text output", CreateLargeTextScript(1000));
 
         // 场景 2: 频繁按钮渲染
-        await RunBenchmark("频繁按钮渲染", CreateButtonsScript(100));
+        await RunBenchmark("Frequent button rendering", CreateButtonsScript(100));
 
         // 场景 3: 混合文本和按钮
-        await RunBenchmark("混合文本和按钮", CreateMixedScript(500, 50));
+        await RunBenchmark("Mixed text and buttons", CreateMixedScript(500, 50));
 
         // 输出汇总报告
         PrintSummary();
@@ -80,7 +80,7 @@ public partial class PerformanceBenchmark : Node
     /// </summary>
     async System.Threading.Tasks.Task RunBenchmark(string name, string erbScript)
     {
-        GenericUtils.PerfTrace("PERF.BENCH.SCENARIO", () => $"场景开始: {name}（脚本 {erbScript.Length} 字符）");
+        GenericUtils.PerfTrace("PERF.BENCH.SCENARIO", () => $"scenario start: {name} (script {erbScript.Length} chars)");
 
         // 清理环境
         ClearConsole();
@@ -97,7 +97,7 @@ public partial class PerformanceBenchmark : Node
         var console = GlobalStatic.Console;
         if (console == null)
         {
-            GenericUtils.Error($"Benchmark: 场景跳过 → Console 未初始化（{name}）");
+            GenericUtils.Error($"Benchmark: scenario skipped -> console not initialized ({name})");
             return;
         }
 
@@ -217,7 +217,7 @@ public partial class PerformanceBenchmark : Node
 
         double avgFrame = results.Count > 0 ? totalAvgFrame / results.Count : 0;
         GenericUtils.PerfTrace("PERF.BENCH.SUMMARY",
-            () => $"基准测试汇总: 场景数={results.Count} 总耗时={totalTime:F0}ms 平均帧时间={avgFrame:F2}ms");
+            () => $"benchmark summary: scenarios={results.Count} totalTime={totalTime:F0}ms avgFrameTime={avgFrame:F2}ms");
     }
 
     // ====== 测试脚本生成器 ======
@@ -225,12 +225,12 @@ public partial class PerformanceBenchmark : Node
     string CreateLargeTextScript(int lineCount)
     {
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine("; 场景 1: 大量文本输出");
-        sb.AppendLine("; 测试 DisplayLineList 和渲染性能");
+        sb.AppendLine("; scenario 1: large text output");
+		sb.AppendLine("; tests DisplayLineList and rendering performance");
 
         for (int i = 0; i < lineCount; i++)
         {
-            sb.AppendLine($"PRINTL 这是第 {i} 行文本，用于测试大量文本输出的性能表现");
+            sb.AppendLine($"PRINTL text line {i}: used to test large text output performance");
         }
 
         return sb.ToString();
@@ -239,12 +239,12 @@ public partial class PerformanceBenchmark : Node
     string CreateButtonsScript(int buttonCount)
     {
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine("; 场景 2: 频繁按钮渲染");
-        sb.AppendLine("; 测试按钮渲染和 hit rect 计算");
+        sb.AppendLine("; scenario 2: frequent button rendering");
+		sb.AppendLine("; tests button rendering and hit rect computation");
 
         for (int i = 0; i < buttonCount; i++)
         {
-            sb.AppendLine($"PRINTBUTTON [选项{i}], {i}");
+            sb.AppendLine($"PRINTBUTTON [Option{i}], {i}");
             sb.AppendLine("PRINTL ");
         }
 
@@ -254,19 +254,19 @@ public partial class PerformanceBenchmark : Node
     string CreateMixedScript(int textLines, int buttons)
     {
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine("; 场景 3: 混合文本和按钮");
-        sb.AppendLine("; 测试真实游戏场景");
+        sb.AppendLine("; scenario 3: mixed text and buttons");
+		sb.AppendLine("; tests realistic game scenarios");
 
         for (int i = 0; i < textLines; i++)
         {
             if (i % 10 == 0 && buttons > 0)
             {
-                sb.AppendLine($"PRINTBUTTON [选项{i / 10}], {i / 10}");
+                sb.AppendLine($"PRINTBUTTON [Option{i / 10}], {i / 10}");
                 buttons--;
             }
             else
             {
-                sb.AppendLine($"PRINTL 文本行 {i}：这是一段描述性文本，模拟游戏对话或场景描述");
+                sb.AppendLine($"PRINTL text line {i}: descriptive text simulating game dialogue or scene description");
             }
         }
 
@@ -281,7 +281,7 @@ public partial class PerformanceBenchmark : Node
     public void ExportResults(string filePath)
     {
         var csv = new System.Text.StringBuilder();
-        csv.AppendLine("场景名称,总耗时(ms),平均帧时间(ms),最大帧时间(ms),帧数,FPS,内存增长(MB),文本行数,按钮数");
+        csv.AppendLine("scenario,total time (ms),avg frame time (ms),max frame time (ms),frames,FPS,memory growth (MB),text lines,buttons");
 
         foreach (var result in results)
         {
@@ -299,11 +299,11 @@ public partial class PerformanceBenchmark : Node
         try
         {
             System.IO.File.WriteAllText(filePath, csv.ToString());
-            GenericUtils.PerfTrace("PERF.BENCH.EXPORT", () => $"基准测试结果已导出: {filePath}");
+            GenericUtils.PerfTrace("PERF.BENCH.EXPORT", () => $"benchmark results exported: {filePath}");
         }
         catch (Exception ex)
         {
-            GenericUtils.Error($"Benchmark: 导出失败 → {ex.GetType().Name}: {ex.Message}");
+            GenericUtils.Error($"Benchmark: export failed -> {ex.GetType().Name}: {ex.Message}");
         }
     }
 

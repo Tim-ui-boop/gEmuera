@@ -217,9 +217,9 @@ namespace gEmuera.GodotHost
 			tabs = CreateTabs();
 			root.AddChild(tabs);
 
-			// Tab 1：变量监视
+			// Tab 1: Watch
 			var watchTab = new VBoxContainer();
-			watchTab.Name = "变量监视";
+			watchTab.Name = MultiLanguage.Get("DebugDialog.TabWatch", "Watch");
 			watchTab.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 			watchTab.SizeFlagsVertical = SizeFlags.ExpandFill;
 			watchTab.AddThemeConstantOverride("separation", 6);
@@ -241,20 +241,20 @@ namespace gEmuera.GodotHost
 			addRow.AddThemeConstantOverride("separation", 6);
 			watchTab.AddChild(addRow);
 
-			addExpressionInput = new LineEdit { PlaceholderText = "添加监视表达式（如 DAY、CFLAG:100），回车或点添加" };
+			addExpressionInput = new LineEdit { PlaceholderText = MultiLanguage.Get("DebugDialog.AddWatchPlaceholder", "Add watch expression (e.g. DAY, CFLAG:100), press Enter or Add") };
 			addExpressionInput.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 			StyleLineEdit(addExpressionInput);
 			addExpressionInput.TextSubmitted += _ => AddWatchExpression();
 			addRow.AddChild(addExpressionInput);
 
-			var addButton = new Button { Text = "添加" };
+			var addButton = new Button { Text = MultiLanguage.Get("DebugDialog.AddButton", "Add"), CustomMinimumSize = new Vector2(64, 44) };
 			GEmueraTheme.ApplyButton(addButton, GEmueraTheme.Surface, GEmueraTheme.Accent);
 			addButton.Pressed += AddWatchExpression;
 			addRow.AddChild(addButton);
 
-			// Tab 2：调用栈
+			// Tab 2: Call Stack
 			var traceTab = new VBoxContainer();
-			traceTab.Name = "调用栈";
+			traceTab.Name = MultiLanguage.Get("DebugDialog.TabCallStack", "Call Stack");
 			traceTab.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 			traceTab.SizeFlagsVertical = SizeFlags.ExpandFill;
 			traceTab.MouseFilter = MouseFilterEnum.Stop;
@@ -267,9 +267,9 @@ namespace gEmuera.GodotHost
 			traceText = CreateReadOnlyText();
 			traceScroll.AddChild(traceText);
 
-			// Tab 3：调试控制台
+			// Tab 3: Debug Console
 			var consoleTab = new VBoxContainer();
-			consoleTab.Name = "调试控制台";
+			consoleTab.Name = MultiLanguage.Get("DebugDialog.TabConsole", "Debug Console");
 			consoleTab.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 			consoleTab.SizeFlagsVertical = SizeFlags.ExpandFill;
 			consoleTab.AddThemeConstantOverride("separation", 6);
@@ -283,7 +283,7 @@ namespace gEmuera.GodotHost
 			consoleLogText = CreateReadOnlyText();
 			logScroll.AddChild(consoleLogText);
 
-			commandInput = new LineEdit { PlaceholderText = "调试命令（如 SET DAY:0、PRINT 文本），回车执行" };
+			commandInput = new LineEdit { PlaceholderText = MultiLanguage.Get("DebugDialog.CommandPlaceholder", "Debug command (e.g. SET DAY:0, PRINT text), press Enter to run") };
 			StyleLineEdit(commandInput);
 			commandInput.TextSubmitted += text =>
 			{
@@ -303,7 +303,7 @@ namespace gEmuera.GodotHost
 			header.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 			header.AddThemeConstantOverride("separation", 8);
 
-			var title = new Label { Text = "调试窗口 (Debug)" };
+			var title = new Label { Text = MultiLanguage.Get("DebugDialog.Title", "Debug Window") };
 			title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 			title.MouseFilter = MouseFilterEnum.Ignore;
 			title.AddThemeFontSizeOverride("font_size", 16);
@@ -314,7 +314,7 @@ namespace gEmuera.GodotHost
 			// Android 覆盖层没有原生标题栏，必须补一个 ✕ 按钮。
 			if (IsOverlay)
 			{
-				var close = new Button { Text = "✕", CustomMinimumSize = new Vector2(36, 0) };
+				var close = new Button { Text = "✕", CustomMinimumSize = new Vector2(44, 44) };
 				GEmueraTheme.ApplyButton(close, GEmueraTheme.Surface, GEmueraTheme.Danger);
 				close.Pressed += RequestClose;
 				header.AddChild(close);
@@ -464,7 +464,7 @@ namespace gEmuera.GodotHost
 			row.AddThemeConstantOverride("separation", 6);
 			row.MouseFilter = MouseFilterEnum.Pass;
 
-			var lineEdit = new LineEdit { Text = expression, PlaceholderText = "表达式" };
+			var lineEdit = new LineEdit { Text = expression, PlaceholderText = MultiLanguage.Get("DebugDialog.WatchExpressionPlaceholder", "Expression") };
 			lineEdit.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 			StyleLineEdit(lineEdit);
 			lineEdit.TextSubmitted += _ => PushWatchList();
@@ -579,7 +579,7 @@ namespace gEmuera.GodotHost
 
 		public override void _Ready()
 		{
-			Title = "调试窗口 (Debug)";
+			Title = MultiLanguage.Get("DebugDialog.Title", "Debug Window");
 			MinSize = new Vector2I(MinWindowWidth, MinWindowHeight);
 			// 标题栏 ✕ → 与覆盖层 ✕ 同一关闭路径（worker 侧 DebugDialog.Dispose）。
 			CloseRequested += OnNativeWindowCloseRequested;

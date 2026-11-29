@@ -20,6 +20,12 @@ public partial class PrototypeCommandPanel : Control
 
 	public override void _Ready()
 	{
+		bool showPrototypeOverlay = string.Equals(
+			System.Environment.GetEnvironmentVariable("GEMUERA_SHOW_PROTOTYPE_OVERLAY"),
+			"1",
+			System.StringComparison.Ordinal);
+		Visible = showPrototypeOverlay;
+
 		SetAnchorsPreset(LayoutPreset.BottomLeft);
 		Position = new Vector2(12, -108);
 		Size = new Vector2(360, 96);

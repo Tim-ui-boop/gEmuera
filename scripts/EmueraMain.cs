@@ -127,7 +127,7 @@ public partial class EmueraMain : Node
 		if (!IsInsideTree())
 			return;
 
-		UpdateStartupStatus("正在准备游戏目录...");
+		UpdateStartupStatus(MultiLanguage.Get("FirstWindow.PreparingGameDir", "Preparing game directory..."));
 
 		// Setup path resolution
 		string eraPath = FirstWindow.ResolveStartupGamePath();
@@ -157,7 +157,7 @@ public partial class EmueraMain : Node
 		catch (Exception error)
 		{
 			GenericUtils.Error($"LEGACY_COMPATIBILITY_PLAN_STARTUP_FAILED {error}");
-			UpdateStartupStatus("Unable to resolve compatibility profile.");
+			ShowStartupFailure("Unable to resolve compatibility profile.");
 			return;
 		}
 
@@ -207,7 +207,7 @@ public partial class EmueraMain : Node
 		UpdateStartupStatus("Starting game...");
 		if (!await StartLegacySessionAsync())
 		{
-			UpdateStartupStatus("Unable to start game.");
+			ShowStartupFailure("Unable to start game.");
 			return;
 		}
 		working = true;
@@ -498,9 +498,24 @@ public partial class EmueraMain : Node
 	bool working = false;
 	bool clearRequested = false;
 	bool restartRequested = false;
+	bool startupFailed = false;
+	CanvasLayer startupOverlayLayer;
+	Button startupBackButton;
+
+	public override void _Notification(int what)
+	{
+		if (what == NotificationWMGoBackRequest && (startupFailed || EmueraContent.instance == null))
+		{
+			ReturnToLauncherFromStartupFailure();
+		}
+	}
 
 	void CreateStartupOverlay()
 	{
+		startupOverlayLayer = new CanvasLayer();
+		startupOverlayLayer.Name = "StartupOverlayLayer";
+		startupOverlayLayer.Layer = 120;
+
 		startupOverlay = new Control();
 		startupOverlay.Name = "StartupOverlay";
 		startupOverlay.AnchorLeft = 0;
@@ -508,28 +523,61 @@ public partial class EmueraMain : Node
 		startupOverlay.AnchorRight = 1;
 		startupOverlay.AnchorBottom = 1;
 		startupOverlay.MouseFilter = Control.MouseFilterEnum.Stop;
+		startupOverlay.Theme = GEmueraTheme.LoadTheme();
 
 		var bg = new ColorRect();
 		bg.AnchorLeft = 0;
 		bg.AnchorTop = 0;
 		bg.AnchorRight = 1;
 		bg.AnchorBottom = 1;
-		bg.Color = Colors.Black;
+		bg.Color = GEmueraTheme.Background;
 		startupOverlay.AddChild(bg);
 
+		var center = new CenterContainer();
+		center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		startupOverlay.AddChild(center);
+
+		var stack = new VBoxContainer();
+		stack.AddThemeConstantOverride("separation", 18);
+		stack.Alignment = BoxContainer.AlignmentMode.Center;
+		center.AddChild(stack);
+
 		startupStatusLabel = new Label();
-		startupStatusLabel.AnchorLeft = 0;
-		startupStatusLabel.AnchorTop = 0;
-		startupStatusLabel.AnchorRight = 1;
-		startupStatusLabel.AnchorBottom = 1;
 		startupStatusLabel.HorizontalAlignment = HorizontalAlignment.Center;
 		startupStatusLabel.VerticalAlignment = VerticalAlignment.Center;
+		startupStatusLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		startupStatusLabel.CustomMinimumSize = new Vector2(280, 0);
 		startupStatusLabel.Text = "Loading game...";
-		startupStatusLabel.AddThemeFontSizeOverride("font_size", 20);
-		startupStatusLabel.AddThemeColorOverride("font_color", Colors.White);
-		startupOverlay.AddChild(startupStatusLabel);
+		startupStatusLabel.AddThemeFontSizeOverride("font_size", 18);
+		startupStatusLabel.AddThemeColorOverride("font_color", GEmueraTheme.TextPrimary);
+		stack.AddChild(startupStatusLabel);
 
-		AddChild(startupOverlay);
+		startupBackButton = new Button();
+		startupBackButton.Text = MultiLanguage.Get("EmueraMain.BackToLauncher", "Back to Launcher");
+		startupBackButton.CustomMinimumSize = new Vector2(200, 48);
+		startupBackButton.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter;
+		startupBackButton.Visible = false;
+		GEmueraTheme.ApplyAccentButton(startupBackButton);
+		startupBackButton.Pressed += ReturnToLauncherFromStartupFailure;
+		stack.AddChild(startupBackButton);
+
+		startupOverlayLayer.AddChild(startupOverlay);
+		AddChild(startupOverlayLayer);
+	}
+
+	void ShowStartupFailure(string status)
+	{
+		startupFailed = true;
+		UpdateStartupStatus(status);
+		if (startupBackButton != null && GodotObject.IsInstanceValid(startupBackButton))
+			startupBackButton.Visible = true;
+	}
+
+	void ReturnToLauncherFromStartupFailure()
+	{
+		if (!IsInsideTree())
+			return;
+		GetTree().ChangeSceneToFile("res://assets/scenes/first_window.tscn");
 	}
 
 	void UpdateStartupStatus(string status)
@@ -540,12 +588,16 @@ public partial class EmueraMain : Node
 
 	void HideStartupOverlay()
 	{
-		if (startupOverlay == null)
-			return;
+		if (startupOverlayLayer != null && GodotObject.IsInstanceValid(startupOverlayLayer))
+			startupOverlayLayer.QueueFree();
+		else if (startupOverlay != null && GodotObject.IsInstanceValid(startupOverlay))
+			startupOverlay.QueueFree();
 
-		startupOverlay.QueueFree();
+		startupOverlayLayer = null;
 		startupOverlay = null;
 		startupStatusLabel = null;
+		startupBackButton = null;
+		startupFailed = false;
 	}
 
 	void LoadConfigMaps()

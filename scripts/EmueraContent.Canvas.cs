@@ -98,12 +98,6 @@ public partial class EmueraContent
 			// Canvas div overlay 在异步补图、负 y 和兄弟 div 层级上仍有边界差异；为可用性优先，div 行整行退回 Control 渲染。
 			return false;
 		}
-		if (part is ConsoleDivPart div)
-		{
-			// div 的盒模型和子按钮仍复用旧 Control 构建逻辑；这里只允许相对定位 div 做局部 overlay。
-			// absolute div 涉及跨行和 depth 排序，继续整行回退，避免改变 v24/snake 的覆盖语义。
-			return CanUseCanvasDivOverlay(div);
-		}
 		return false;
 	}
 

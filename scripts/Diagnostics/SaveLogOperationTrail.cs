@@ -78,8 +78,8 @@ namespace gEmuera.Diagnostics
                 int skip = Math.Max(0, _count - take);
                 var sb = new StringBuilder(take * 256 + 256);
                 sb.AppendLine("# save_log operation trail");
-                sb.AppendLine("# 最近 " + take + " / " + _count + " 次核心输入操作，用于和 emuera_*.log 对齐问题位置。");
-                sb.AppendLine("# code_before/code_after 分别表示输入消费前后的核心脚本位置；输入文本已按诊断脱敏策略截断。");
+                sb.AppendLine("# Last " + take + " / " + _count + " core input operations, for aligning with emuera_*.log.");
+                sb.AppendLine("# code_before/code_after are core script positions before/after the input is consumed; input text is truncated per the diagnostics redaction policy.");
                 for (int i = skip; i < _count; i++)
                 {
                     var e = _buffer[(_start + i) % _buffer.Length];

@@ -23,7 +23,7 @@ For AI/developer onboarding, [AGENTS.md](../AGENTS.md) at the repository root is
 - Optional Lazyload acceleration (`lazyloading.cfg` + on-demand loading)
 - Dialect differences are expressed as first-party data packs (no built-in dialect profiles; see `packs/README.md`)
 - Save compatibility: v18 saves are readable; v24 new saves are not guaranteed backward to old v18 engines
-- Honest unimplemented list: SafeArithmetic, sprite flip, animation pause/resume, zip-compressed saves, etc. are not yet implemented
+- Honest unimplemented list: zip-compressed saves, etc. are not yet implemented (SafeArithmetic, sprite flip, and animation pause/resume are implemented)
 - ERB script execution, CSV data loading, SHIFT-JIS/UTF-8 encoding support
 - GPU-accelerated ColorMatrix color transforms (desktop, character portrait tinting)
 - Godot native `Image.BlendRect` sprite compositing (high-performance pixel blending)

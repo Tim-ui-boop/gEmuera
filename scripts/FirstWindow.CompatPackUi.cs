@@ -55,10 +55,10 @@ public partial class FirstWindow
 		compatPackHeaderLabel = new Label();
 		compatPackHeaderLabel.Text = MultiLanguage.Get(
 			"FirstWindow.CompatPackSection",
-			"兼容包（勾选启用，按所选游戏保存）");
+			"Compatibility packs (check to enable, saved per selected game)");
 		compatPackHeaderLabel.TooltipText = MultiLanguage.Get(
 			"FirstWindow.CompatPackListTooltip",
-			"勾选的兼容包会对当前选中的游戏生效。一个都不勾 = 纯 v24 基线；加载失败会自动回退并记录日志。");
+			"Checked packs apply to the currently selected game. Check nothing for the plain v24 baseline. A failed load falls back automatically and is written to the log.");
 		compatPackHeaderLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		compatPackHeaderLabel.AddThemeFontSizeOverride("font_size", 13);
 		compatPackHeaderLabel.AddThemeColorOverride("font_color", GEmueraTheme.TextSecondary);
@@ -84,10 +84,10 @@ public partial class FirstWindow
 		compatPackPathsEdit = new LineEdit();
 		compatPackPathsEdit.PlaceholderText = MultiLanguage.Get(
 			"FirstWindow.CompatPackManualPaths",
-			"手动路径（分号分隔，高级）");
+			"Manual paths (semicolon-separated, advanced)");
 		compatPackPathsEdit.TooltipText = MultiLanguage.Get(
 			"FirstWindow.CompatPackManualPathsTooltip",
-			"补充手输的兼容包路径（.dll），与上方勾选合并生效；相对路径按启动器根目录解析。");
+			"Extra compatibility pack paths (.dll) typed by hand, merged with the checkboxes above; relative paths resolve against the launcher root.");
 		compatPackPathsEdit.CustomMinimumSize = new Vector2(0, 40);
 		compatPackPathsEdit.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		compatPackPathsEdit.AddThemeFontSizeOverride("font_size", 14);
@@ -199,7 +199,7 @@ public partial class FirstWindow
 			compatPackEmptyHint.Text = string.Format(
 				MultiLanguage.Get(
 					"FirstWindow.CompatPackEmpty",
-					"未找到可勾选的兼容包。将 .dll 放入 {0} 后重新进入本页即可刷新。"),
+					"No compatibility packs found to enable. Put the .dll files into {0} and re-open this page to refresh."),
 				GetPrimaryCompatPackRootHint());
 			compatPackEmptyHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 			compatPackEmptyHint.AddThemeFontSizeOverride("font_size", 13);
@@ -283,7 +283,7 @@ public partial class FirstWindow
 				enabledCount)
 			: MultiLanguage.Get(
 				"FirstWindow.CompatPackSection",
-				"兼容包（勾选启用，按所选游戏保存）");
+				"Compatibility packs (check to enable, saved per selected game)");
 	}
 
 	// —— 按游戏加载/提交（launcher.cfg [compat_packs]；存储格式与语义不变）———
@@ -336,6 +336,9 @@ public partial class FirstWindow
 			return;
 		SaveCurrentEditForLoadedGame();
 		RefreshCompatPackHeader();
+		// Re-evaluate the launcher status line so NeedsV24 / env-conflict
+		// warnings track the toggles immediately instead of going stale.
+		UpdateSelectedGameCompatibilityHint();
 	}
 
 	/// <summary>
