@@ -194,11 +194,6 @@ public partial class FirstWindow : Control
 		}
 	}
 
-	public override void _ExitTree()
-	{
-		MultiLanguage.LanguageChanged -= OnLauncherLanguageChanged;
-	}
-
 	// 启动器重新贴合视口：根 Control 必须等于可见区域尺寸，FullRect 子控件才不会
 	// 溢出屏幕底部。进入场景（本帧末）与视口尺寸变化时各调一次。
 	void RefitLauncherToViewport()
@@ -1060,10 +1055,13 @@ public partial class FirstWindow : Control
 
 	public override void _ExitTree()
 	{
-		GetViewport()?.SizeChanged -= OnLauncherViewportSizeChanged;
+		var viewport = GetViewport();
+		if (viewport != null)
+			viewport.SizeChanged -= OnLauncherViewportSizeChanged;
 		if (OS.GetName() == "Android")
 			GetTree().OnRequestPermissionsResult -= OnPermissionsResult;
 		MultiLanguage.LanguageChanged -= RefreshManualMarkdown;
+		MultiLanguage.LanguageChanged -= OnLauncherLanguageChanged;
 	}
 
 	void OnPermissionsResult(string permission, bool granted)

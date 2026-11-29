@@ -225,8 +225,13 @@ jobs:
         run: |
           set -euo pipefail
           timeout 1800 "$GODOT_BIN" --headless --path . --import --quit || true
+          dotnet build "gemuera-c#.csproj" -c Debug -v minimal
           timeout 1800 "$GODOT_BIN" --headless --path . --build-solutions --quit || true
-          find .godot/mono/temp/bin -name '*.dll' 2>/dev/null | head -10 || true
+          test -f ".godot/mono/temp/bin/Debug/gemuera-c#.dll" || {
+            echo "::error::C# build did not produce .godot/mono/temp/bin/Debug/gemuera-c#.dll"
+            exit 1
+          }
+          ls -lh ".godot/mono/temp/bin/Debug/gemuera-c#.dll"
 
       - name: Export debug APK
         run: |
@@ -235,7 +240,8 @@ jobs:
           # Godot 4.7 mono reliably segfaults while shutting down in headless mode
           # *after* the export reports DONE (malloc(): invalid size in the mono
           # finalizer). Its exit code therefore carries no information, so it is
-          # captured and ignored; success is decided by the APK existing.
+          # captured and ignored; success is decided by the APK existing and
+          # containing the compiled .NET assemblies.
           rc=0
           timeout 3600 "$GODOT_BIN" --headless --path . \
             --install-android-build-template \
@@ -250,6 +256,12 @@ jobs:
             exit 1
           fi
           echo "APK: $(du -h build/gemuera.apk | cut -f1)"
+          if ! unzip -l build/gemuera.apk | grep -q 'gemuera-c#\.dll'; then
+            echo "::error::Exported APK is missing .NET assemblies (gemuera-c#.dll)!"
+            grep -iE "error|fail|exception|CS[0-9]{4}|MSB[0-9]{4}" /tmp/export.log | tail -40 || true
+            exit 1
+          fi
+          echo "Verified: gemuera-c#.dll is packaged inside build/gemuera.apk"
 
       - name: Verify APK signature
         run: |
