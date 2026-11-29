@@ -5,10 +5,16 @@ public partial class Scalepad : Control
     CanvasLayer overlayLayer;
     PanelContainer panel;
     HBoxContainer hbox;
+    OverlayGestureGrip dragGrip;
+    OverlayGestureGrip resizeGrip;
     HSlider slider;
     Label valueLabel;
     Button fitBtn;
     Button closeBtn;
+    bool hasCustomPosition;
+    Vector2 customPosition;
+    float customWidth = -1f;
+    const float MinBarWidth = 310f;
 
     // Component interface: panels advertise their own show/hide state changes so
     // host scenes can react without polling. Emitted purely additively; callers
@@ -60,6 +66,13 @@ public partial class Scalepad : Control
         hbox.AddThemeConstantOverride("separation", 6);
         panel.AddChild(hbox);
 
+        dragGrip = OverlayGestureGrip.CreateBarDragGrip(
+            widthPx: 32f,
+            heightPx: 44f,
+            tooltip: MultiLanguage.Get("Overlay.DragToMove", "Drag to move"));
+        dragGrip.DragMoved += OnBarDragged;
+        hbox.AddChild(dragGrip);
+
         var oneBtn = new Button();
         oneBtn.Text = "1:1";
         oneBtn.CustomMinimumSize = new Vector2(60, 44);
@@ -103,6 +116,13 @@ public partial class Scalepad : Control
         closeBtn.Pressed += HidePad;
         hbox.AddChild(closeBtn);
 
+        resizeGrip = OverlayGestureGrip.CreateBarResizeGrip(
+            widthPx: 32f,
+            heightPx: 44f,
+            tooltip: MultiLanguage.Get("Overlay.DragToResize", "Drag to resize"));
+        resizeGrip.DragMoved += OnBarResized;
+        hbox.AddChild(resizeGrip);
+
         ApplyPanelLayout();
     }
 
@@ -127,10 +147,17 @@ public partial class Scalepad : Control
             var viewportSize = safeRect.Size;
             Position = safeRect.Position;
             Size = viewportSize;
-            var width = Mathf.Max(1, viewportSize.X - SideMargin * 2);
-            panel.Position = new Vector2(
-                safeRect.Position.X + SideMargin,
-                Mathf.Max(safeRect.Position.Y + 8, safeRect.Position.Y + viewportSize.Y - BottomMargin - PanelHeight));
+            float maxBarWidth = Mathf.Max(MinBarWidth, viewportSize.X - SideMargin * 2);
+            float width = customWidth > 0f
+                ? Mathf.Clamp(customWidth, MinBarWidth, maxBarWidth)
+                : maxBarWidth;
+            float defaultX = safeRect.Position.X + (viewportSize.X - width) * 0.5f;
+            float defaultY = Mathf.Max(safeRect.Position.Y + 8, safeRect.Position.Y + viewportSize.Y - BottomMargin - PanelHeight);
+            Vector2 pos = hasCustomPosition ? customPosition : new Vector2(defaultX, defaultY);
+            pos = OverlayGestureGrip.ClampPositionToSafeRect(pos, new Vector2(width, PanelHeight), safeRect, 4f);
+            if (hasCustomPosition)
+                customPosition = pos;
+            panel.Position = pos;
             panel.CustomMinimumSize = new Vector2(0, PanelHeight);
             panel.Size = new Vector2(width, PanelHeight);
         }
@@ -184,11 +211,39 @@ public partial class Scalepad : Control
             valueLabel.Text = string.Format("{0}%", Mathf.RoundToInt(scale * 100f));
     }
 
+    void OnBarDragged(Vector2 delta, Vector2 _)
+    {
+        if (panel == null)
+            return;
+        if (!hasCustomPosition)
+        {
+            customPosition = panel.Position;
+            hasCustomPosition = true;
+        }
+        customPosition += delta;
+        ApplyPanelLayout();
+    }
+
+    void OnBarResized(Vector2 delta, Vector2 _)
+    {
+        if (panel == null)
+            return;
+        var safeRect = EmueraContent.GetSafeViewportRect(GetViewport());
+        float maxBarWidth = Mathf.Max(MinBarWidth, safeRect.Size.X - SideMargin * 2);
+        float currentW = customWidth > 0f ? customWidth : panel.Size.X;
+        customWidth = Mathf.Clamp(currentW + delta.X, MinBarWidth, maxBarWidth);
+        ApplyPanelLayout();
+    }
+
     // Re-read cached MultiLanguage texts after a language change. Idempotent.
     public void RefreshUiTexts()
     {
         if (fitBtn != null)
             fitBtn.Text = MultiLanguage.Get("Scalepad.AutoFit", "Fit");
+        if (dragGrip != null)
+            dragGrip.TooltipText = MultiLanguage.Get("Overlay.DragToMove", "Drag to move");
+        if (resizeGrip != null)
+            resizeGrip.TooltipText = MultiLanguage.Get("Overlay.DragToResize", "Drag to resize");
     }
 
     public void ShowPad()

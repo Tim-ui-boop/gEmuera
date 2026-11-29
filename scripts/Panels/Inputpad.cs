@@ -8,12 +8,18 @@ public partial class Inputpad : Control
 	CanvasLayer overlayLayer;
 	PanelContainer panel;
 	HBoxContainer hbox;
+	OverlayGestureGrip dragGrip;
+	OverlayGestureGrip resizeGrip;
 	LineEdit inputField;
 	Button confirmBtn;
 	Button repeatBtn;
 	Button closeBtn;
 	string lastInput;
 	int lastKeyboardHeight = -1;
+	bool hasCustomPosition;
+	Vector2 customPosition;
+	float customWidth = -1f;
+	const float MinBarWidth = 280f;
 	// IME 高度查询节流：可见期间不必每帧调用 DisplayServer 原生查询，
 	// 累积到 ~100ms 再查一次即可；布局只在数值实际变化时应用。
 	const float ImePollIntervalSeconds = 0.1f;
@@ -71,6 +77,13 @@ public partial class Inputpad : Control
 		hbox.AddThemeConstantOverride("separation", 6);
 		panel.AddChild(hbox);
 
+		dragGrip = OverlayGestureGrip.CreateBarDragGrip(
+			widthPx: 32f,
+			heightPx: 48f,
+			tooltip: MultiLanguage.Get("Overlay.DragToMove", "Drag to move"));
+		dragGrip.DragMoved += OnBarDragged;
+		hbox.AddChild(dragGrip);
+
 		inputField = new LineEdit();
 		inputField.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		inputField.CustomMinimumSize = new Vector2(0, 48);
@@ -96,11 +109,18 @@ public partial class Inputpad : Control
 
 		closeBtn = new Button();
 		closeBtn.Text = "✕";
-		closeBtn.CustomMinimumSize = new Vector2(46, 48);
+		closeBtn.CustomMinimumSize = new Vector2(44, 48);
 		closeBtn.AddThemeFontSizeOverride("font_size", 16);
 		EmueraContent.StyleButton(closeBtn);
 		closeBtn.Pressed += HidePad;
 		hbox.AddChild(closeBtn);
+
+		resizeGrip = OverlayGestureGrip.CreateBarResizeGrip(
+			widthPx: 32f,
+			heightPx: 48f,
+			tooltip: MultiLanguage.Get("Overlay.DragToResize", "Drag to resize"));
+		resizeGrip.DragMoved += OnBarResized;
+		hbox.AddChild(resizeGrip);
 
 		ApplyPanelLayout();
 	}
@@ -150,12 +170,21 @@ public partial class Inputpad : Control
 			float logicalKeyboardHeight = ConvertKeyboardHeightToViewportUnits(keyboardHeight);
 			Position = safeRect.Position;
 			Size = viewportSize;
-			float left = safeRect.Position.X + SideMargin;
-			float width = Mathf.Max(1, viewportSize.X - SideMargin * 2);
-			float panelY = Mathf.Max(
-				safeRect.Position.Y + 8,
-				safeRect.Position.Y + viewportSize.Y - BottomMargin - logicalKeyboardHeight - PanelHeight);
-			panel.Position = new Vector2(left, panelY);
+			float maxBarWidth = Mathf.Max(MinBarWidth, viewportSize.X - SideMargin * 2);
+			float width = customWidth > 0f
+				? Mathf.Clamp(customWidth, MinBarWidth, maxBarWidth)
+				: maxBarWidth;
+			float availableBottomY = safeRect.Position.Y + viewportSize.Y - BottomMargin - logicalKeyboardHeight - PanelHeight;
+			float defaultX = safeRect.Position.X + (viewportSize.X - width) * 0.5f;
+			float defaultY = Mathf.Max(safeRect.Position.Y + 8, availableBottomY);
+			Vector2 pos = hasCustomPosition ? customPosition : new Vector2(defaultX, defaultY);
+			var imeSafeRect = new Rect2(
+				safeRect.Position,
+				new Vector2(safeRect.Size.X, Mathf.Max(PanelHeight + 16f, safeRect.Size.Y - logicalKeyboardHeight)));
+			pos = OverlayGestureGrip.ClampPositionToSafeRect(pos, new Vector2(width, PanelHeight), imeSafeRect, 4f);
+			if (hasCustomPosition)
+				customPosition = pos;
+			panel.Position = pos;
 			panel.CustomMinimumSize = new Vector2(0, PanelHeight);
 			panel.Size = new Vector2(width, PanelHeight);
 		}
@@ -188,6 +217,30 @@ public partial class Inputpad : Control
 		return rawPhysicalKeyboardHeight * (visibleHeight / windowSize.Y);
 	}
 
+	void OnBarDragged(Vector2 delta, Vector2 _)
+	{
+		if (panel == null)
+			return;
+		if (!hasCustomPosition)
+		{
+			customPosition = panel.Position;
+			hasCustomPosition = true;
+		}
+		customPosition += delta;
+		ApplyPanelLayout();
+	}
+
+	void OnBarResized(Vector2 delta, Vector2 _)
+	{
+		if (panel == null)
+			return;
+		var safeRect = EmueraContent.GetSafeViewportRect(GetViewport());
+		float maxBarWidth = Mathf.Max(MinBarWidth, safeRect.Size.X - SideMargin * 2);
+		float currentW = customWidth > 0f ? customWidth : panel.Size.X;
+		customWidth = Mathf.Clamp(currentW + delta.X, MinBarWidth, maxBarWidth);
+		ApplyPanelLayout();
+	}
+
 	// Re-read cached MultiLanguage texts after a language change. Idempotent.
 	public void RefreshUiTexts()
 	{
@@ -195,6 +248,10 @@ public partial class Inputpad : Control
 			confirmBtn.Text = MultiLanguage.Get("Inputpad.Confirm", "OK");
 		if (repeatBtn != null)
 			repeatBtn.Text = MultiLanguage.Get("Inputpad.Repeat", "Repeat");
+		if (dragGrip != null)
+			dragGrip.TooltipText = MultiLanguage.Get("Overlay.DragToMove", "Drag to move");
+		if (resizeGrip != null)
+			resizeGrip.TooltipText = MultiLanguage.Get("Overlay.DragToResize", "Drag to resize");
 	}
 
 	internal void UpdateInputType(InputType type)

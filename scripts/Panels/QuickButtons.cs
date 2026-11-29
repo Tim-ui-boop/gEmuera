@@ -6,11 +6,16 @@ public partial class QuickButtons : CanvasLayer
 {
 	Control layerRoot;
 	PanelContainer panel;
+	Control panelOverlayRoot;
 	VBoxContainer panelContentBox;
 	HBoxContainer panelHeaderBar;
+	OverlayGestureGrip panelHeaderDragGrip;
 	Label panelHeaderLabel;
+	Button panelResetButton;
 	Button panelFlipButton;
 	Button panelCloseButton;
+	OverlayGestureGrip cornerResizeGrip;
+	bool cornerResizeIsBottomLeft;
 	Label emptyStateLabel;
 	ScrollContainer scroll;
 	Control resizeHandle;
@@ -63,6 +68,9 @@ public partial class QuickButtons : CanvasLayer
 	int dragPointerIndex = -1;
 	ulong quickLastDragTick;
 	float userWidth = -1;
+	float userHeight = -1;
+	bool hasCustomFreePosition;
+	Vector2 customFreePosition = new Vector2(-1, -1);
 	const string SettingsPath = "user://settings.cfg";
 	const string SettingsSection = "Display";
 	const string QuickButtonWidthKey = "QuickButtonWidth";
@@ -264,9 +272,12 @@ public partial class QuickButtons : CanvasLayer
 	/// </summary>
 	public void RehomeOverlayPanel()
 	{
-		if (!floatingOverlayMode)
-			return;
-		floatingPanelPosition = new Vector2(-1, -1);
+		hasCustomFreePosition = false;
+		customFreePosition = new Vector2(-1, -1);
+		userWidth = -1;
+		userHeight = -1;
+		if (floatingOverlayMode)
+			floatingPanelPosition = new Vector2(-1, -1);
 		RequestPanelSizeUpdate(false);
 	}
 
@@ -377,11 +388,18 @@ public partial class QuickButtons : CanvasLayer
 		floatingDragGrip.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.7f));
 		floatingDragBar.AddChild(floatingDragGrip);
 
+		panelOverlayRoot = new Control();
+		panelOverlayRoot.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+		panelOverlayRoot.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+		panelOverlayRoot.MouseFilter = Control.MouseFilterEnum.Pass;
+		panel.AddChild(panelOverlayRoot);
+
 		panelContentBox = new VBoxContainer();
+		panelContentBox.SetAnchorsPreset(Control.LayoutPreset.FullRect);
 		panelContentBox.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		panelContentBox.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
 		panelContentBox.AddThemeConstantOverride("separation", 5);
-		panel.AddChild(panelContentBox);
+		panelOverlayRoot.AddChild(panelContentBox);
 
 		panelHeaderBar = new HBoxContainer();
 		panelHeaderBar.CustomMinimumSize = new Vector2(0, HeaderBarHeight);
@@ -389,19 +407,53 @@ public partial class QuickButtons : CanvasLayer
 		panelHeaderBar.AddThemeConstantOverride("separation", 4);
 		panelContentBox.AddChild(panelHeaderBar);
 
+		panelHeaderDragGrip = new OverlayGestureGrip
+		{
+			DragThresholdPx = 4f,
+			SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+			SizeFlagsVertical = Control.SizeFlags.ExpandFill,
+			CustomMinimumSize = new Vector2(84, HeaderBarHeight),
+			MouseDefaultCursorShape = Control.CursorShape.Move,
+			TooltipText = MultiLanguage.Get("Overlay.DragToMove", "Drag to move"),
+		};
+		panelHeaderDragGrip.DragMoved += OnHeaderDragMoved;
+		panelHeaderBar.AddChild(panelHeaderDragGrip);
+
+		var headerDragBg = new PanelContainer();
+		headerDragBg.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		headerDragBg.MouseFilter = Control.MouseFilterEnum.Ignore;
+		headerDragBg.AddThemeStyleboxOverride("panel", GEmueraTheme.SurfaceStyle(
+			GEmueraTheme.WithAlpha(GEmueraTheme.SurfaceRaised, 0.78f),
+			GEmueraTheme.Border,
+			GEmueraTheme.SmallRadius,
+			1, 0, null,
+			6, 6, 2, 2));
+		panelHeaderDragGrip.AddChild(headerDragBg);
+
 		panelHeaderLabel = new Label();
 		panelHeaderLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
 		panelHeaderLabel.VerticalAlignment = VerticalAlignment.Center;
 		panelHeaderLabel.ClipText = true;
 		panelHeaderLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+		panelHeaderLabel.MouseFilter = Control.MouseFilterEnum.Ignore;
 		panelHeaderLabel.AddThemeFontSizeOverride("font_size", 13);
 		panelHeaderLabel.AddThemeColorOverride("font_color", GEmueraTheme.TextSecondary);
-		panelHeaderBar.AddChild(panelHeaderLabel);
+		headerDragBg.AddChild(panelHeaderLabel);
+
+		panelResetButton = new Button();
+		panelResetButton.Text = "↺";
+		panelResetButton.FocusMode = Control.FocusModeEnum.None;
+		panelResetButton.CustomMinimumSize = new Vector2(34, 34);
+		panelResetButton.AddThemeFontSizeOverride("font_size", 15);
+		panelResetButton.TooltipText = MultiLanguage.Get("Overlay.ResetLayout", "Reset position & size");
+		GEmueraTheme.ApplySystemButton(panelResetButton);
+		panelResetButton.Pressed += RehomeOverlayPanel;
+		panelHeaderBar.AddChild(panelResetButton);
 
 		panelFlipButton = new Button();
 		panelFlipButton.Text = "⇄";
 		panelFlipButton.FocusMode = Control.FocusModeEnum.None;
-		panelFlipButton.CustomMinimumSize = new Vector2(36, 34);
+		panelFlipButton.CustomMinimumSize = new Vector2(34, 34);
 		panelFlipButton.AddThemeFontSizeOverride("font_size", 14);
 		panelFlipButton.TooltipText = MultiLanguage.Get("OptionWindow.QuickFlip", "Flip Quick Panel");
 		GEmueraTheme.ApplySystemButton(panelFlipButton);
@@ -411,7 +463,7 @@ public partial class QuickButtons : CanvasLayer
 		panelCloseButton = new Button();
 		panelCloseButton.Text = "✕";
 		panelCloseButton.FocusMode = Control.FocusModeEnum.None;
-		panelCloseButton.CustomMinimumSize = new Vector2(36, 34);
+		panelCloseButton.CustomMinimumSize = new Vector2(34, 34);
 		panelCloseButton.AddThemeFontSizeOverride("font_size", 14);
 		panelCloseButton.TooltipText = MultiLanguage.Get("QuickButtons.Close", "Close");
 		GEmueraTheme.ApplySystemButton(panelCloseButton);
@@ -443,6 +495,14 @@ public partial class QuickButtons : CanvasLayer
 		rowsContainer.GuiInput += inputEvent => OnQuickGuiInput(inputEvent, rowsContainer);
 		rowsContainer.AddThemeConstantOverride("separation", QuickButtonSpacing);
 		scroll.AddChild(rowsContainer);
+
+		cornerResizeGrip = OverlayGestureGrip.CreateCornerResizeGrip(
+			bottomLeft: false,
+			sizePx: 32f,
+			tooltip: MultiLanguage.Get("Overlay.DragToResize", "Drag to resize"));
+		cornerResizeGrip.DragMoved += OnCornerResizeMoved;
+		panelOverlayRoot.AddChild(cornerResizeGrip);
+		UpdateCornerResizeGripPlacement(bottomLeft: !AnchoredLeft);
 
 		currentRow = AcquireRow();
 		rowsContainer.AddChild(currentRow);
@@ -546,9 +606,12 @@ public partial class QuickButtons : CanvasLayer
 	void ApplyResizeDragX(float currentX)
 	{
 		var safeWidth = GetSafeRect().Size.X;
-		var minWidth = EffectiveButtonWidth + ResizeHandleWidth;
-		var maxWidth = Mathf.Max(minWidth, safeWidth - 40);
-		if (AnchoredLeft)
+		var minWidth = Mathf.Max(EffectiveButtonWidth + 16f, 210f);
+		var maxWidth = Mathf.Max(minWidth, safeWidth - 24f);
+		bool handleOnRight = IsControlAlive(resizeHandle) && IsControlAlive(panel)
+			? resizeHandle.GlobalPosition.X >= panel.GlobalPosition.X
+			: AnchoredLeft;
+		if (handleOnRight)
 			userWidth = Mathf.Clamp(resizeStartWidth + (currentX - resizeStartMouseX), minWidth, maxWidth);
 		else
 			userWidth = Mathf.Clamp(resizeStartWidth + resizeStartMouseX - currentX, minWidth, maxWidth);
@@ -558,10 +621,106 @@ public partial class QuickButtons : CanvasLayer
 	void OnQuickFlipClicked()
 	{
 		FlipEnabled = !FlipEnabled;
+		hasCustomFreePosition = false;
+		customFreePosition = new Vector2(-1, -1);
 		if (floatingOverlayMode)
 			NotifyFlipSettingChanged();
 		else
 			RefreshSizing();
+	}
+
+	void OnHeaderDragMoved(Vector2 delta, Vector2 _)
+	{
+		if (windowDragEnabled)
+		{
+			WindowDragRequested?.Invoke(delta);
+			return;
+		}
+		if (floatingOverlayMode)
+		{
+			MoveFloatingPanelBy(delta);
+			return;
+		}
+		if (!IsControlAlive(panel))
+			return;
+		if (!hasCustomFreePosition)
+		{
+			customFreePosition = panel.GlobalPosition;
+			hasCustomFreePosition = true;
+		}
+		var safeRect = GetSafeRect();
+		customFreePosition = OverlayGestureGrip.ClampPositionToSafeRect(
+			customFreePosition + delta,
+			panel.Size,
+			safeRect,
+			4f);
+		ApplyPanelSize();
+	}
+
+	void OnCornerResizeMoved(Vector2 delta, Vector2 _)
+	{
+		if (!IsControlAlive(panel))
+			return;
+		var safeRect = GetSafeRect();
+		float minWidth = Mathf.Max(EffectiveButtonWidth + 16f, 210f);
+		float maxWidth = Mathf.Max(minWidth, safeRect.Size.X - 24f);
+		float minHeight = HeaderBarHeight + QuickButtonHeight + 18f;
+		float maxHeight = Mathf.Max(minHeight, safeRect.Size.Y - 24f);
+
+		float currentW = userWidth > 0 ? userWidth : panel.Size.X;
+		float currentH = userHeight > 0 ? userHeight : panel.Size.Y;
+
+		float nextW = cornerResizeIsBottomLeft
+			? Mathf.Clamp(currentW - delta.X, minWidth, maxWidth)
+			: Mathf.Clamp(currentW + delta.X, minWidth, maxWidth);
+		float nextH = Mathf.Clamp(currentH + delta.Y, minHeight, maxHeight);
+
+		if (hasCustomFreePosition && cornerResizeIsBottomLeft)
+		{
+			float appliedDw = nextW - currentW;
+			customFreePosition.X -= appliedDw;
+		}
+
+		userWidth = nextW;
+		userHeight = nextH;
+		ApplyPanelSize();
+	}
+
+	void UpdateCornerResizeGripPlacement(bool bottomLeft)
+	{
+		if (!IsControlAlive(cornerResizeGrip))
+			return;
+		cornerResizeIsBottomLeft = bottomLeft;
+		const float gripSize = 32f;
+		if (bottomLeft)
+		{
+			cornerResizeGrip.AnchorLeft = 0f;
+			cornerResizeGrip.AnchorRight = 0f;
+			cornerResizeGrip.AnchorTop = 1f;
+			cornerResizeGrip.AnchorBottom = 1f;
+			cornerResizeGrip.OffsetLeft = 0f;
+			cornerResizeGrip.OffsetRight = gripSize;
+			cornerResizeGrip.OffsetTop = -gripSize;
+			cornerResizeGrip.OffsetBottom = 0f;
+			cornerResizeGrip.MouseDefaultCursorShape = Control.CursorShape.Bdiagsize;
+		}
+		else
+		{
+			cornerResizeGrip.AnchorLeft = 1f;
+			cornerResizeGrip.AnchorRight = 1f;
+			cornerResizeGrip.AnchorTop = 1f;
+			cornerResizeGrip.AnchorBottom = 1f;
+			cornerResizeGrip.OffsetLeft = -gripSize;
+			cornerResizeGrip.OffsetRight = 0f;
+			cornerResizeGrip.OffsetTop = -gripSize;
+			cornerResizeGrip.OffsetBottom = 0f;
+			cornerResizeGrip.MouseDefaultCursorShape = Control.CursorShape.Fdiagsize;
+		}
+		for (int i = 0; i < cornerResizeGrip.GetChildCount(); i++)
+		{
+			if (cornerResizeGrip.GetChild(i) is Label lbl)
+				lbl.Text = bottomLeft ? "◣" : "◢";
+		}
 	}
 
 	void UpdateQuickHeaderAndEmptyState()
@@ -570,7 +729,7 @@ public partial class QuickButtons : CanvasLayer
 		if (panelHeaderLabel != null && IsControlAlive(panelHeaderLabel))
 		{
 			string title = MultiLanguage.Get("QuickButtons.Title", "Quick Choices");
-			panelHeaderLabel.Text = hasButtons ? $"{title} ({buttons.Count})" : title;
+			panelHeaderLabel.Text = hasButtons ? $"⋮⋮ {title} ({buttons.Count})" : $"⋮⋮ {title}";
 		}
 		if (emptyStateLabel != null && IsControlAlive(emptyStateLabel))
 			emptyStateLabel.Visible = !hasButtons;
@@ -582,10 +741,16 @@ public partial class QuickButtons : CanvasLayer
 	{
 		if (emptyStateLabel != null && IsControlAlive(emptyStateLabel))
 			emptyStateLabel.Text = MultiLanguage.Get("QuickButtons.Empty", "No choices on screen");
+		if (panelResetButton != null && IsControlAlive(panelResetButton))
+			panelResetButton.TooltipText = MultiLanguage.Get("Overlay.ResetLayout", "Reset position & size");
 		if (panelFlipButton != null && IsControlAlive(panelFlipButton))
 			panelFlipButton.TooltipText = MultiLanguage.Get("OptionWindow.QuickFlip", "Flip Quick Panel");
 		if (panelCloseButton != null && IsControlAlive(panelCloseButton))
 			panelCloseButton.TooltipText = MultiLanguage.Get("QuickButtons.Close", "Close");
+		if (panelHeaderDragGrip != null && IsControlAlive(panelHeaderDragGrip))
+			panelHeaderDragGrip.TooltipText = MultiLanguage.Get("Overlay.DragToMove", "Drag to move");
+		if (cornerResizeGrip != null && IsControlAlive(cornerResizeGrip))
+			cornerResizeGrip.TooltipText = MultiLanguage.Get("Overlay.DragToResize", "Drag to resize");
 		UpdateQuickHeaderAndEmptyState();
 	}
 
@@ -1325,14 +1490,17 @@ public partial class QuickButtons : CanvasLayer
 		layoutUpdateQueued = false;
 		var safeSize = GetSafeRect().Size;
 		var contentSize = GetQuickContentSize();
-		float minWidth = EffectiveButtonWidth;
+		float minWidth = Mathf.Max(EffectiveButtonWidth + 16f, 210f);
 		float maxWidth = Mathf.Max(minWidth, safeSize.X * 0.6f);
-		float maxHeight = Mathf.Max(QuickButtonHeight, safeSize.Y - 66);
+		float minHeight = HeaderBarHeight + QuickButtonHeight + 18f;
+		float maxHeight = Mathf.Max(minHeight, safeSize.Y - 40f);
 		float autoWidth = Mathf.Min(Mathf.Max(contentSize.X, minWidth), maxWidth);
 		float width = userWidth > 0
-			? Mathf.Clamp(userWidth, minWidth, Mathf.Max(minWidth, safeSize.X - 40))
+			? Mathf.Clamp(userWidth, minWidth, Mathf.Max(minWidth, safeSize.X - 24f))
 			: autoWidth;
-		float height = Mathf.Min(contentSize.Y, maxHeight);
+		float height = userHeight > 0
+			? Mathf.Clamp(userHeight, minHeight, maxHeight)
+			: Mathf.Min(contentSize.Y, maxHeight);
 		ApplyPanelSize(width, height);
 		if (scrollToBottomAfterLayout && !scrollingByDrag && !quickInertiaActive && autoScrollInteractionSerial == quickScrollInteractionSerial)
 			ScrollQuickToBottom();
@@ -1346,13 +1514,16 @@ public partial class QuickButtons : CanvasLayer
 
 		var safeSize = GetSafeRect().Size;
 		var contentSize = GetQuickContentSize();
-		float maxHeight = Mathf.Max(QuickButtonHeight, safeSize.Y - 66);
-		float minWidth = EffectiveButtonWidth;
+		float minHeight = HeaderBarHeight + QuickButtonHeight + 18f;
+		float maxHeight = Mathf.Max(minHeight, safeSize.Y - 40f);
+		float minWidth = Mathf.Max(EffectiveButtonWidth + 16f, 210f);
 		float maxWidth = Mathf.Max(minWidth, safeSize.X * 0.6f);
 		float width = userWidth > 0
-			? Mathf.Clamp(userWidth, minWidth, Mathf.Max(minWidth, safeSize.X - 40))
+			? Mathf.Clamp(userWidth, minWidth, Mathf.Max(minWidth, safeSize.X - 24f))
 			: Mathf.Min(Mathf.Max(contentSize.X, minWidth), maxWidth);
-		float height = Mathf.Min(contentSize.Y, maxHeight);
+		float height = userHeight > 0
+			? Mathf.Clamp(userHeight, minHeight, maxHeight)
+			: Mathf.Min(contentSize.Y, maxHeight);
 		ApplyPanelSize(width, height);
 	}
 
@@ -1362,9 +1533,26 @@ public partial class QuickButtons : CanvasLayer
 			return;
 		if (floatingOverlayMode)
 		{
+			UpdateCornerResizeGripPlacement(bottomLeft: false);
 			ApplyFloatingOverlayPanelSize(width, height);
 			return;
 		}
+		if (hasCustomFreePosition && !floatingHosted)
+		{
+			var freeSafeRect = GetSafeRect();
+			customFreePosition = OverlayGestureGrip.ClampPositionToSafeRect(
+				customFreePosition,
+				new Vector2(width, height),
+				freeSafeRect,
+				4f);
+			SetTopLeftLayout(panel, customFreePosition.X, customFreePosition.Y, width, height);
+			bool placeHandleLeft = customFreePosition.X + width + ResizeHandleWidth > freeSafeRect.End.X;
+			float handleX = placeHandleLeft ? customFreePosition.X - ResizeHandleWidth : customFreePosition.X + width;
+			SetTopLeftLayout(resizeHandle, handleX, customFreePosition.Y, ResizeHandleWidth, height);
+			UpdateCornerResizeGripPlacement(bottomLeft: false);
+			return;
+		}
+		UpdateCornerResizeGripPlacement(bottomLeft: !AnchoredLeft);
 		var safeRect = GetSafeRect();
 		float rightMargin = 20 + GetSafeRightInset(safeRect);
 		float bottomMargin = 20 + GetSafeBottomInset(safeRect);

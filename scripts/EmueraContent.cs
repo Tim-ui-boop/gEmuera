@@ -690,6 +690,8 @@ public partial class EmueraContent : Control
 		inputpad?.RefreshSafeAreaLayout();
 		scalepad?.RefreshSafeAreaLayout();
 		quickButtons?.RefreshSafeAreaLayout();
+		optionWindow?.RefreshSafeAreaLayout();
+		VirtualMouse.Active?.RefreshSafeAreaLayout();
 
 		bool widthChanged = ApplyAndroidDynamicWindowWidth(forceCoreWidthRefresh || safeChanged);
 		if (safeChanged || widthChanged)
@@ -5903,6 +5905,7 @@ public partial class EmueraContent : Control
 	{
 		bool anyDeviceEnabled = (VirtualMouse.Active?.IsEnabled ?? false);
 		virtualPointer?.SetPointerVisible(anyDeviceEnabled);
+		UpdateMenuDrawerVisuals();
 	}
 
 	/// <summary>按下反馈环（VirtualMouse 按下机身按钮时在点击落点显示，松手隐藏）。</summary>

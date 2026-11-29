@@ -99,11 +99,11 @@ public partial class VirtualMouse : Node2D
 		}
 	}
 
-	// 虚拟鼠标缩放（需求：默认 0.167，范围 0.1~0.2），持久化到 user://settings.cfg [Display]。
-	// 与灵敏度相同的懒加载 + Clamp 模式。
+	// Virtual mouse scale range (persisted to user://settings.cfg [Display]).
+	// Expanded range allows comfortable resizing both directly on-screen and in Settings.
 	const string ScaleKey = "VirtualMouseScale";
-	public const float MinScale = 0.1f;
-	public const float MaxScale = 0.2f;
+	public const float MinScale = 0.08f;
+	public const float MaxScale = 0.40f;
 	const float DefaultScale = 0.167f;
 	static float configuredScale = -1f;
 
@@ -241,6 +241,7 @@ public partial class VirtualMouse : Node2D
 		ApplyConfiguredScale();
 		RefreshOpacity();
 		BuildButtonLabels();
+		BuildControlDock();
 
 		Instance = this;
 		SetProcess(true);
@@ -323,8 +324,9 @@ public partial class VirtualMouse : Node2D
 		ClampBodyToViewport();
 		// 调试：记录机身当前屏幕位置，方便真机排障时定位四个区域该往哪点（INPUT.VM.ENABLED，需开启 input debug）。
 		GenericUtils.InputTrace("INPUT.VM.ENABLED", () => $"enabled: body @({Mathf.RoundToInt(GlobalPosition.X)},{Mathf.RoundToInt(GlobalPosition.Y)}) scale={Scale.X:F3}");
-		// 打开时显示机身（含按钮标注）。
+		// 打开时显示机身（含按钮标注与拖拽/缩放控制栏）。
 		RefreshBodyVisibility();
+		UpdateControlDockTransform();
 		EmueraContent.instance?.RefreshVirtualPointerVisibility();
 	}
 
@@ -366,6 +368,8 @@ public partial class VirtualMouse : Node2D
 			|| IsReleaseEvent(@event, out idx, out pos);
 		if (!isPointer)
 			return;
+		if (IsControlDockActiveOrHit(pos))
+			return;
 		// 正在机身手势中：完整接管按下/拖动/释放（首次按下在 _Input 消费后，后续事件只有 _Input 能看到）。
 		if (gestureKind == GestureKind.Body && trackedPointer >= 0)
 		{
@@ -402,6 +406,8 @@ public partial class VirtualMouse : Node2D
 
 		if (IsPressEvent(@event, out int pressIndex, out Vector2 pressPos))
 		{
+			if (IsControlDockActiveOrHit(pressPos))
+				return false;
 			if (trackedPointer < 0)
 			{
 				RegionKind region = HitTestRegion(pressPos);
@@ -794,6 +800,7 @@ public partial class VirtualMouse : Node2D
 		GlobalPosition = new Vector2(
 			Mathf.Clamp(GlobalPosition.X, bounds.Position.X + hx, Mathf.Max(bounds.Position.X + hx, bounds.End.X - hx)),
 			Mathf.Clamp(GlobalPosition.Y, bounds.Position.Y + hy, Mathf.Max(bounds.Position.Y + hy, bounds.End.Y - hy)));
+		UpdateControlDockTransform();
 	}
 
 	/// <summary>只读计算四个命中区域在鼠标局部坐标下的并集包围盒（约束：只读，绝不写 Transform）。</summary>
@@ -933,6 +940,7 @@ public partial class VirtualMouse : Node2D
 			spriteVisual.Visible = enabled;
 		for (int i = 0; i < buttonLabels.Count; i++)
 			buttonLabels[i].Visible = enabled;
+		RefreshControlDockVisibility();
 	}
 
 	void ApplyConfiguredScale()
@@ -966,6 +974,7 @@ public partial class VirtualMouse : Node2D
 			c.A = alpha;
 			buttonLabels[i].Modulate = c;
 		}
+		UpdateControlDockOpacity();
 	}
 
 	#endregion

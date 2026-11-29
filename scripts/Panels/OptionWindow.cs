@@ -3,7 +3,20 @@ using System.Collections.Generic;
 
 public partial class OptionWindow : Control
 {
-	PopupPanel popup;
+	CanvasLayer overlayLayer;
+	ColorRect backdropScrim;
+	PanelContainer popupPanel;
+	OverlayGestureGrip headerDragGrip;
+	Label headerTitleLabel;
+	Button headerResetButton;
+	Button headerCloseButton;
+	OverlayGestureGrip cornerResizeGrip;
+	bool hasCustomPosition;
+	Vector2 customPosition;
+	bool hasCustomSize;
+	Vector2 customSize;
+	const float MinPopupWidth = 300f;
+	const float MinPopupHeight = 260f;
 	// 系统级 UI 缩放（root.ContentScaleFactor）：启动器与游戏内面板整体放大缩小，
 	// 不影响游戏画面内容（其缩放独立走 Scalepad/双指捏合）。
 	Slider uiScaleSlider;
@@ -102,26 +115,127 @@ public partial class OptionWindow : Control
 
 	public override void _Ready()
 	{
-		popup = new PopupPanel();
-		popup.Size = PopupSize;
-		popup.PopupHide += () => EmitSignal(SignalName.PopupClosed);
-		GEmueraTheme.ApplyPopup(popup);
-		AddChild(popup);
+		overlayLayer = new CanvasLayer();
+		overlayLayer.Layer = 115;
+		overlayLayer.Visible = false;
+		AddChild(overlayLayer);
 
-		// Inner padding. PopupPanel's "panel" stylebox is drawn visually only —
-		// child layout starts at the window origin in Godot 4 — so the content
-		// inset comes from an explicit MarginContainer (16px, deep-modern spec).
+		backdropScrim = new ColorRect();
+		backdropScrim.SetAnchorsPreset(LayoutPreset.FullRect);
+		backdropScrim.Color = new Color(0.03f, 0.04f, 0.07f, 0.42f);
+		backdropScrim.MouseFilter = MouseFilterEnum.Stop;
+		backdropScrim.GuiInput += OnBackdropGuiInput;
+		overlayLayer.AddChild(backdropScrim);
+
+		popupPanel = new PanelContainer();
+		popupPanel.SetAnchorsPreset(LayoutPreset.TopLeft);
+		popupPanel.MouseFilter = MouseFilterEnum.Stop;
+		popupPanel.ClipContents = true;
+		popupPanel.Size = new Vector2(PopupSize.X, PopupSize.Y);
+		var panelStyle = GEmueraTheme.SurfaceStyle(
+			GEmueraTheme.WithAlpha(GEmueraTheme.Surface, 0.97f),
+			GEmueraTheme.BorderStrong,
+			GEmueraTheme.CardRadius + 2,
+			1,
+			16,
+			new Vector2(0, 6),
+			0, 0, 0, 0);
+		popupPanel.AddThemeStyleboxOverride("panel", panelStyle);
+		overlayLayer.AddChild(popupPanel);
+
+		var overlayRoot = new Control();
+		overlayRoot.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		overlayRoot.SizeFlagsVertical = SizeFlags.ExpandFill;
+		overlayRoot.MouseFilter = MouseFilterEnum.Pass;
+		popupPanel.AddChild(overlayRoot);
+
 		var margin = new MarginContainer();
+		margin.SetAnchorsPreset(LayoutPreset.FullRect);
 		margin.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		margin.SizeFlagsVertical = SizeFlags.ExpandFill;
-		SetMargins(margin, 16);
-		popup.AddChild(margin);
+		SetMargins(margin, 14);
+		overlayRoot.AddChild(margin);
 
 		var rootVBox = new VBoxContainer();
 		rootVBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		rootVBox.SizeFlagsVertical = SizeFlags.ExpandFill;
-		rootVBox.AddThemeConstantOverride("separation", 12);
+		rootVBox.AddThemeConstantOverride("separation", 10);
 		margin.AddChild(rootVBox);
+
+		// Draggable header bar: move Settings anywhere on screen, reset, or close.
+		var headerRow = new HBoxContainer();
+		headerRow.CustomMinimumSize = new Vector2(0, 38);
+		headerRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		headerRow.AddThemeConstantOverride("separation", 6);
+		rootVBox.AddChild(headerRow);
+
+		headerDragGrip = new OverlayGestureGrip
+		{
+			DragThresholdPx = 4f,
+			SizeFlagsHorizontal = SizeFlags.ExpandFill,
+			SizeFlagsVertical = SizeFlags.ExpandFill,
+			CustomMinimumSize = new Vector2(100, 38),
+			MouseDefaultCursorShape = CursorShape.Move,
+			TooltipText = MultiLanguage.Get("Overlay.DragToMove", "Drag to move"),
+		};
+		headerDragGrip.DragMoved += OnPopupDragged;
+		headerRow.AddChild(headerDragGrip);
+
+		var dragBarBg = new PanelContainer();
+		dragBarBg.SetAnchorsPreset(LayoutPreset.FullRect);
+		dragBarBg.MouseFilter = MouseFilterEnum.Ignore;
+		dragBarBg.AddThemeStyleboxOverride("panel", GEmueraTheme.SurfaceStyle(
+			GEmueraTheme.WithAlpha(GEmueraTheme.SurfaceRaised, 0.80f),
+			GEmueraTheme.Border,
+			GEmueraTheme.SmallRadius,
+			1, 0, null,
+			10, 10, 4, 4));
+		headerDragGrip.AddChild(dragBarBg);
+
+		headerTitleLabel = new Label();
+		headerTitleLabel.Text = "⋮⋮  " + MultiLanguage.Get("EmueraContent.Options", "Settings");
+		headerTitleLabel.VerticalAlignment = VerticalAlignment.Center;
+		headerTitleLabel.ClipText = true;
+		headerTitleLabel.MouseFilter = MouseFilterEnum.Ignore;
+		headerTitleLabel.AddThemeFontSizeOverride("font_size", 15);
+		headerTitleLabel.AddThemeColorOverride("font_color", GEmueraTheme.TextPrimary);
+		dragBarBg.AddChild(headerTitleLabel);
+
+		headerResetButton = new Button();
+		headerResetButton.Text = "↺";
+		headerResetButton.FocusMode = FocusModeEnum.None;
+		headerResetButton.CustomMinimumSize = new Vector2(38, 38);
+		headerResetButton.AddThemeFontSizeOverride("font_size", 15);
+		headerResetButton.TooltipText = MultiLanguage.Get("Overlay.ResetLayout", "Reset position & size");
+		GEmueraTheme.ApplySystemButton(headerResetButton);
+		headerResetButton.Pressed += ResetPopupLayout;
+		headerRow.AddChild(headerResetButton);
+
+		headerCloseButton = new Button();
+		headerCloseButton.Text = "✕";
+		headerCloseButton.FocusMode = FocusModeEnum.None;
+		headerCloseButton.CustomMinimumSize = new Vector2(38, 38);
+		headerCloseButton.AddThemeFontSizeOverride("font_size", 14);
+		headerCloseButton.TooltipText = MultiLanguage.Get("QuickButtons.Close", "Close");
+		GEmueraTheme.ApplySystemButton(headerCloseButton);
+		headerCloseButton.Pressed += HidePopup;
+		headerRow.AddChild(headerCloseButton);
+
+		// Bottom-right corner resize grip anchored above the card corner.
+		cornerResizeGrip = OverlayGestureGrip.CreateCornerResizeGrip(
+			bottomLeft: false,
+			sizePx: 36f,
+			tooltip: MultiLanguage.Get("Overlay.DragToResize", "Drag to resize"));
+		cornerResizeGrip.AnchorLeft = 1f;
+		cornerResizeGrip.AnchorTop = 1f;
+		cornerResizeGrip.AnchorRight = 1f;
+		cornerResizeGrip.AnchorBottom = 1f;
+		cornerResizeGrip.OffsetLeft = -36f;
+		cornerResizeGrip.OffsetTop = -36f;
+		cornerResizeGrip.OffsetRight = 0f;
+		cornerResizeGrip.OffsetBottom = 0f;
+		cornerResizeGrip.DragMoved += OnPopupResized;
+		overlayRoot.AddChild(cornerResizeGrip);
 
 		// Scrollable settings body: the grouped rows scroll on small screens /
 		// large fonts, while the Close footer stays pinned at the bottom.
@@ -519,7 +633,7 @@ public partial class OptionWindow : Control
 		closeBtn = new Button();
 		EmueraContent.StyleButton(closeBtn);
 		closeBtn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-		closeBtn.Pressed += () => popup.Hide();
+		closeBtn.Pressed += HidePopup;
 		rootVBox.AddChild(closeBtn);
 
 		ApplyLanguageTexts();
@@ -701,51 +815,131 @@ public partial class OptionWindow : Control
 			mobileLayoutPanelLabel.Text = MultiLanguage.Get("OptionWindow.MobileLayoutPanel", "Layout State Panel");
 		if (mobileLayoutHintLabel != null)
 			mobileLayoutHintLabel.Text = MultiLanguage.Get("OptionWindow.MobileLayoutPanelHint", "Shows live layout state in the top-left corner (troubleshooting only, off by default).");
+		if (headerTitleLabel != null)
+			headerTitleLabel.Text = "⋮⋮  " + MultiLanguage.Get("EmueraContent.Options", "Settings");
+		if (headerDragGrip != null)
+			headerDragGrip.TooltipText = MultiLanguage.Get("Overlay.DragToMove", "Drag to move");
+		if (headerResetButton != null)
+			headerResetButton.TooltipText = MultiLanguage.Get("Overlay.ResetLayout", "Reset position & size");
+		if (headerCloseButton != null)
+			headerCloseButton.TooltipText = MultiLanguage.Get("QuickButtons.Close", "Close");
+		if (cornerResizeGrip != null)
+			cornerResizeGrip.TooltipText = MultiLanguage.Get("Overlay.DragToResize", "Drag to resize");
 		ApplyEmueraConfigLanguageTexts();
 	}
 
-	public bool IsShow => popup != null && GodotObject.IsInstanceValid(popup) && popup.Visible;
+	public bool IsShow => overlayLayer != null && GodotObject.IsInstanceValid(overlayLayer) && overlayLayer.Visible;
 
 	public void HidePopup()
 	{
-		if (popup != null && GodotObject.IsInstanceValid(popup))
-			popup.Hide();
+		if (overlayLayer == null || !GodotObject.IsInstanceValid(overlayLayer) || !overlayLayer.Visible)
+			return;
+		overlayLayer.Visible = false;
+		EmitSignal(SignalName.PopupClosed);
 	}
 
 	public void ShowPopup()
 	{
 		SyncFontSizeFromCore();
-		popup.PopupCentered();
+		SyncVirtualMouseScaleSlider();
+		if (overlayLayer != null && GodotObject.IsInstanceValid(overlayLayer))
+			overlayLayer.Visible = true;
+		ClampPopupToSafeArea();
 		CallDeferred(nameof(ClampPopupToSafeArea));
 		EmitSignal(SignalName.PopupOpened);
 	}
 
+	void SyncVirtualMouseScaleSlider()
+	{
+		if (virtualMouseScaleSlider == null)
+			return;
+		virtualMouseScaleSlider.SetBlockSignals(true);
+		virtualMouseScaleSlider.MinValue = VirtualMouse.MinScale;
+		virtualMouseScaleSlider.MaxValue = VirtualMouse.MaxScale;
+		virtualMouseScaleSlider.Value = VirtualMouse.ConfiguredScale;
+		virtualMouseScaleSlider.SetBlockSignals(false);
+		if (virtualMouseScaleValue != null)
+			virtualMouseScaleValue.Text = VirtualMouse.ConfiguredScale.ToString("0.000");
+	}
+
+	void OnBackdropGuiInput(InputEvent @event)
+	{
+		if (!IsShow)
+			return;
+		bool clicked = (@event is InputEventMouseButton mb && mb.Pressed)
+			|| (@event is InputEventScreenTouch touch && touch.Pressed);
+		if (clicked)
+		{
+			HidePopup();
+			GetViewport()?.SetInputAsHandled();
+		}
+	}
+
+	void OnPopupDragged(Vector2 delta, Vector2 _)
+	{
+		if (popupPanel == null || !GodotObject.IsInstanceValid(popupPanel))
+			return;
+		if (!hasCustomPosition)
+		{
+			customPosition = popupPanel.Position;
+			hasCustomPosition = true;
+		}
+		customPosition += delta;
+		ClampPopupToSafeArea();
+	}
+
+	void OnPopupResized(Vector2 delta, Vector2 _)
+	{
+		if (popupPanel == null || !GodotObject.IsInstanceValid(popupPanel))
+			return;
+		if (!hasCustomSize)
+		{
+			customSize = popupPanel.Size;
+			hasCustomSize = true;
+		}
+		customSize += delta;
+		ClampPopupToSafeArea();
+	}
+
+	void ResetPopupLayout()
+	{
+		hasCustomPosition = false;
+		hasCustomSize = false;
+		ClampPopupToSafeArea();
+	}
+
+	public void RefreshSafeAreaLayout()
+	{
+		if (IsShow)
+			ClampPopupToSafeArea();
+	}
+
 	void ClampPopupToSafeArea()
 	{
-		if (popup == null)
+		if (popupPanel == null || !GodotObject.IsInstanceValid(popupPanel))
 			return;
 
 		Rect2 safeRect = EmueraContent.GetSafeViewportRect(GetViewport());
-		Vector2I size = popup.Size;
-		int maxWidth = Mathf.Max(1, Mathf.RoundToInt(safeRect.Size.X - 20));
-		int maxHeight = Mathf.Max(1, Mathf.RoundToInt(safeRect.Size.Y - 20));
-		if (size.X > maxWidth || size.Y > maxHeight)
-		{
-			size = new Vector2I(System.Math.Min(size.X, maxWidth), System.Math.Min(size.Y, maxHeight));
-			popup.Size = size;
-		}
+		float maxW = Mathf.Max(MinPopupWidth, safeRect.Size.X - 20f);
+		float maxH = Mathf.Max(MinPopupHeight, safeRect.Size.Y - 20f);
+		Vector2 desiredSize = hasCustomSize ? customSize : new Vector2(PopupSize.X, PopupSize.Y);
+		Vector2 clampedSize = new Vector2(
+			Mathf.Clamp(desiredSize.X, MinPopupWidth, maxW),
+			Mathf.Clamp(desiredSize.Y, MinPopupHeight, maxH));
+		if (hasCustomSize)
+			customSize = clampedSize;
+		popupPanel.CustomMinimumSize = Vector2.Zero;
+		popupPanel.Size = clampedSize;
 
-		int left = Mathf.RoundToInt(safeRect.Position.X + 10);
-		int top = Mathf.RoundToInt(safeRect.Position.Y + 10);
-		int right = Mathf.RoundToInt(safeRect.Position.X + safeRect.Size.X - size.X - 10);
-		int bottom = Mathf.RoundToInt(safeRect.Position.Y + safeRect.Size.Y - size.Y - 10);
-		if (right < left)
-			right = left;
-		if (bottom < top)
-			bottom = top;
-		popup.Position = new Vector2I(
-			Mathf.Clamp(popup.Position.X, left, right),
-			Mathf.Clamp(popup.Position.Y, top, bottom));
+		Vector2 desiredPos = hasCustomPosition
+			? customPosition
+			: new Vector2(
+				safeRect.Position.X + (safeRect.Size.X - clampedSize.X) * 0.5f,
+				safeRect.Position.Y + (safeRect.Size.Y - clampedSize.Y) * 0.5f);
+		Vector2 clampedPos = OverlayGestureGrip.ClampPositionToSafeRect(desiredPos, clampedSize, safeRect, 10f);
+		if (hasCustomPosition)
+			customPosition = clampedPos;
+		popupPanel.Position = clampedPos;
 	}
 
 	static string FormatUiScalePercent(float scale)
