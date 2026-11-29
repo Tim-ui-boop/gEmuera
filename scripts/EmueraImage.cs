@@ -154,6 +154,8 @@ public partial class EmueraImage : Control
 
 	public override void _Ready()
 	{
+		// Static images don't need per-frame _Process ticks; animated WebP enables it on demand.
+		SetProcess(HasAnimatedWebpSource && !animatedWebpPaused);
 		QueueRedraw();
 	}
 
@@ -225,7 +227,10 @@ public partial class EmueraImage : Control
 
 	public void SetAnimatedWebpPaused(bool paused)
 	{
+		if (animatedWebpPaused == paused)
+			return;
 		animatedWebpPaused = paused;
+		SetProcess(!paused && HasAnimatedWebpSource);
 	}
 
 	void OnAnimatedWebpFirstFrameReady(string requestedPath, AnimatedWebpFrameSequence frames)

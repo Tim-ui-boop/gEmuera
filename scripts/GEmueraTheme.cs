@@ -100,12 +100,14 @@ public static class GEmueraTheme
 			// CheckButton / CheckBox (clean transparent row with comfortable padding)
 			var checkBg = SurfaceStyle(Colors.Transparent, Colors.Transparent, ButtonRadius, 0, 0, null, 4, 4, 4, 4);
 			var checkHover = SurfaceStyle(WithAlpha(SurfaceRaised, 0.7f), Border, ButtonRadius, 1, 0, null, 4, 4, 4, 4);
+			var checkDisabled = SurfaceStyle(WithAlpha(DisabledBg, 0.35f), Colors.Transparent, ButtonRadius, 0, 0, null, 4, 4, 4, 4);
 			foreach (string typeName in new[] { "CheckButton", "CheckBox" })
 			{
 				theme.SetStylebox("normal", typeName, checkBg);
 				theme.SetStylebox("hover", typeName, checkHover);
 				theme.SetStylebox("pressed", typeName, checkBg);
 				theme.SetStylebox("hover_pressed", typeName, checkHover);
+				theme.SetStylebox("disabled", typeName, checkDisabled);
 				theme.SetStylebox("focus", typeName, checkBg);
 				theme.SetColor("font_color", typeName, TextPrimary);
 				theme.SetColor("font_hover_color", typeName, TextPrimary);

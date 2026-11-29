@@ -176,6 +176,7 @@ public partial class FirstWindow : Control
 		// 本帧末主动贴合视口重新布局，与 EmueraContent.RefreshViewportMetrics 的既有
 		// 模式一致；尺寸本就正确时是零开销空操作。Android/Windows 都覆盖。
 		GetViewport().SizeChanged += OnLauncherViewportSizeChanged;
+		MultiLanguage.LanguageChanged += OnLauncherLanguageChanged;
 		CallDeferred(nameof(RefitLauncherToViewport));
 
 		if (OS.GetName() == "Android")
@@ -193,6 +194,11 @@ public partial class FirstWindow : Control
 		}
 	}
 
+	public override void _ExitTree()
+	{
+		MultiLanguage.LanguageChanged -= OnLauncherLanguageChanged;
+	}
+
 	// 启动器重新贴合视口：根 Control 必须等于可见区域尺寸，FullRect 子控件才不会
 	// 溢出屏幕底部。进入场景（本帧末）与视口尺寸变化时各调一次。
 	void RefitLauncherToViewport()
@@ -202,6 +208,7 @@ public partial class FirstWindow : Control
 			return;
 		// 根 Control 的 Size 一旦改变，FullRect 锚定子控件会自动跟随重新布局。
 		Size = viewport.GetVisibleRect().Size;
+		ApplyResponsiveLauncherLayout();
 	}
 
 	void OnLauncherViewportSizeChanged()
@@ -258,32 +265,38 @@ public partial class FirstWindow : Control
 		header.AddThemeConstantOverride("separation", 12);
 
 		var title = new Label();
-		title.Text = MultiLanguage.Get("FirstWindow.Title", "gEmuera(Emuera for Godot)");
-		// 布局回归修复（2026-09-22）：HBox 默认只给子控件最小宽度，带 autowrap 的
-		// Label 最小宽度会塌缩到单字符并逐字换行（实测把头部撑满全屏高、其余控件
-		// 全部被挤出可视区）。标题是短文本：关闭 autowrap + 横向占满。
-		// 2026-11-16：再加 ClipText——标题最小宽度恒为全文宽时，窄屏/大 UI 缩放下
-		// header 总最小宽度会超过容器，把右侧「界面缩放」「旋转」挤出屏幕（用户实测
-		// 看不到旋转按钮）。允许裁剪后标题可被压缩，右侧控件始终可见。
+		headerTitleLabel = title;
+		title.Text = MultiLanguage.Get("FirstWindow.Title", "gEmuera");
 		title.AutowrapMode = TextServer.AutowrapMode.Off;
 		title.ClipText = true;
+		title.VerticalAlignment = VerticalAlignment.Center;
 		title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-		title.AddThemeFontSizeOverride("font_size", 18);
+		title.AddThemeFontSizeOverride("font_size", 20);
 		title.AddThemeColorOverride("font_color", GEmueraTheme.TextPrimary);
 		header.AddChild(title);
 
+		headerRefreshButton = new Button();
+		headerRefreshButton.Text = "↻";
+		headerRefreshButton.TooltipText = MultiLanguage.Get("FirstWindow.RefreshGames", "Rescan game folders");
+		headerRefreshButton.CustomMinimumSize = new Vector2(44, 40);
+		headerRefreshButton.AddThemeFontSizeOverride("font_size", 18);
+		GEmueraTheme.ApplyButton(headerRefreshButton, GEmueraTheme.Surface, GEmueraTheme.Border);
+		headerRefreshButton.Pressed += () => ScanGames();
+		header.AddChild(headerRefreshButton);
+
+		header.AddChild(CreateHeaderLanguageOption());
 		header.AddChild(CreateUiScaleOption());
 
-		// 手动旋转：整界面转 90°。全平台显示（便于确认功能存在），非 Android 禁用。
 		bool rotationAvailable = OS.GetName() == "Android";
 		var rotateButton = new Button();
-		rotateButton.Text = MultiLanguage.Get("FirstWindow.Rotate", "旋转");
+		headerRotateButton = rotateButton;
+		rotateButton.Text = MultiLanguage.Get("FirstWindow.Rotate", "Rotate");
 		rotateButton.Disabled = !rotationAvailable;
 		rotateButton.TooltipText = rotationAvailable
 			? MultiLanguage.Get("FirstWindow.RotateHint",
-				"旋转整个界面 90°（会关闭「自动旋转」，改为固定方向）。")
-			: MultiLanguage.Get("FirstWindow.RotationAndroidOnly", "仅在 Android 设备上可用。");
-		rotateButton.CustomMinimumSize = new Vector2(72, 36);
+				"Rotate the interface 90 degrees (disables auto-rotate).")
+			: MultiLanguage.Get("FirstWindow.RotationAndroidOnly", "Available on Android devices only.");
+		rotateButton.CustomMinimumSize = new Vector2(76, 40);
 		rotateButton.AddThemeFontSizeOverride("font_size", 14);
 		GEmueraTheme.ApplyButton(rotateButton, GEmueraTheme.Surface, GEmueraTheme.Border);
 		rotateButton.Pressed += () => RotateChoiceDialog.Show(this);
@@ -297,9 +310,10 @@ public partial class FirstWindow : Control
 	Control CreateUiScaleOption()
 	{
 		var option = new OptionButton();
+		headerUiScaleOption = option;
 		option.TooltipText = MultiLanguage.Get("FirstWindow.UiScaleHint",
-			"调整界面整体大小，不影响游戏画面。");
-		option.CustomMinimumSize = new Vector2(128, 36);
+			"Adjust overall UI size without scaling game content.");
+		option.CustomMinimumSize = new Vector2(114, 40);
 		foreach (int percent in UiScaleHelper.PresetPercents)
 			option.AddItem(percent + "%");
 		SelectUiScaleOption(option);
@@ -308,17 +322,8 @@ public partial class FirstWindow : Control
 			if (index < 0 || index >= UiScaleHelper.PresetPercents.Length)
 				return;
 			UiScaleHelper.SetScale(UiScaleHelper.PresetPercents[index] / 100f, persist: true);
-			option.Text = MultiLanguage.Get("FirstWindow.UiScale", "界面") + " " + UiScaleHelper.PresetPercents[index] + "%";
-			// content_scale_factor 变化不保证触发 viewport SizeChanged，主动贴合一次。
+			option.Text = MultiLanguage.Get("FirstWindow.UiScale", "UI") + " " + UiScaleHelper.PresetPercents[index] + "%";
 			CallDeferred(nameof(RefitLauncherToViewport));
-		};
-		// 语言切换时刷新前缀文案，保留当前档位。
-		MultiLanguage.LanguageChanged += () =>
-		{
-			if (!GodotObject.IsInstanceValid(option))
-				return;
-			int percent = Mathf.RoundToInt(UiScaleHelper.current * 100);
-			option.Text = MultiLanguage.Get("FirstWindow.UiScale", "界面") + " " + percent + "%";
 		};
 		return option;
 	}
@@ -345,7 +350,7 @@ public partial class FirstWindow : Control
 			UiScaleHelper.SetScale(UiScaleHelper.PresetPercents[best] / 100f, persist: true);
 		}
 		option.Select(index);
-		option.Text = MultiLanguage.Get("FirstWindow.UiScale", "界面") + " " + UiScaleHelper.PresetPercents[index] + "%";
+		option.Text = MultiLanguage.Get("FirstWindow.UiScale", "UI") + " " + UiScaleHelper.PresetPercents[index] + "%";
 	}
 
 	Control CreateLauncherTabs()
@@ -360,7 +365,9 @@ public partial class FirstWindow : Control
 		margin.AddThemeConstantOverride("margin_bottom", 12);
 		panel.AddChild(margin);
 
-		var body = new HBoxContainer();
+		var body = new BoxContainer();
+		launcherBodyBox = body;
+		body.Vertical = false;
 		body.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		body.SizeFlagsVertical = SizeFlags.ExpandFill;
 		body.AddThemeConstantOverride("separation", 12);
@@ -373,7 +380,7 @@ public partial class FirstWindow : Control
 		contentStack.SizeFlagsVertical = SizeFlags.ExpandFill;
 		body.AddChild(contentStack);
 
-		gameTabContent = CreateGameContent();
+		gameTabContent = CreateModernGameContent();
 		gameTabContent.SetAnchorsPreset(LayoutPreset.FullRect);
 		contentStack.AddChild(gameTabContent);
 
@@ -398,8 +405,10 @@ public partial class FirstWindow : Control
 
 	Control CreateTabRail()
 	{
-		var rail = new VBoxContainer();
-		rail.CustomMinimumSize = new Vector2(88, 0);
+		var rail = new BoxContainer();
+		tabRailContainer = rail;
+		rail.Vertical = true;
+		rail.CustomMinimumSize = new Vector2(124, 0);
 		rail.SizeFlagsVertical = SizeFlags.ExpandFill;
 		rail.AddThemeConstantOverride("separation", 8);
 
@@ -414,6 +423,7 @@ public partial class FirstWindow : Control
 		rail.AddChild(manualTabButton);
 
 		var spacer = new Control();
+		tabRailSpacer = spacer;
 		spacer.SizeFlagsVertical = SizeFlags.ExpandFill;
 		rail.AddChild(spacer);
 
@@ -424,9 +434,9 @@ public partial class FirstWindow : Control
 	{
 		var button = new Button();
 		button.Text = text;
-		button.CustomMinimumSize = new Vector2(88, 58);
+		button.CustomMinimumSize = new Vector2(120, 50);
 		button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-		button.AddThemeFontSizeOverride("font_size", text.Length > 4 ? 15 : 17);
+		button.AddThemeFontSizeOverride("font_size", 15);
 		button.Pressed += pressed;
 		return button;
 	}
@@ -1514,8 +1524,7 @@ public partial class FirstWindow : Control
 
 	bool HasSubDirectory(string path, string name)
 	{
-		return uEmuera.Utils.DirectoryExists(path.TrimEnd('/') + "/" + name)
-			|| uEmuera.Utils.DirectoryExists(path.TrimEnd('/') + "/" + name.ToUpperInvariant());
+		return HasSubDirectoryCaseInsensitive(path, name);
 	}
 
 	void AddGameEntry(
@@ -1566,30 +1575,9 @@ public partial class FirstWindow : Control
 			return System.StringComparer.OrdinalIgnoreCase.Compare(left.GameRoot, right.GameRoot);
 		});
 
-		var duplicateDisplayNames = new Dictionary<string, int>(System.StringComparer.OrdinalIgnoreCase);
-		foreach (LauncherGameEntry entry in scannedEntries)
-		{
-			duplicateDisplayNames.TryGetValue(entry.DisplayName, out int count);
-			duplicateDisplayNames[entry.DisplayName] = count + 1;
-		}
-
-		foreach (LauncherGameEntry entry in scannedEntries)
-		{
-			string label = duplicateDisplayNames[entry.DisplayName] > 1
-				? $"{entry.DisplayName} ({GetEntryRouteDescription(entry)})"
-				: entry.DisplayName;
-			gameList.AddItem(label);
-			gameEntries.Add(entry);
-			if (PathsEqual(entry.GameRoot, selectedPath))
-			{
-				gameList.Select(gameList.ItemCount - 1);
-				startButton.Disabled = false;
-				// 程序化 Select 不触发 item_selected（Godot 信号语义），OnGameSelected
-				// 不会执行，这里显式补齐它会做的包选择回填——否则用户直接点 Start 时
-				// 提交的是空 UI 态，会按“空串清键”抹掉该游戏已存的包选择。
-				LoadCompatPackEditForGame(entry);
-			}
-		}
+		allScannedGameEntries.Clear();
+		allScannedGameEntries.AddRange(scannedEntries);
+		RebuildVisibleGameListFromFilter(selectedPath);
 	}
 
 	static string GetEntryRouteDescription(LauncherGameEntry entry)
@@ -1598,7 +1586,7 @@ public partial class FirstWindow : Control
 		{
 			LauncherGameSource.V24Root => "v24",
 			LauncherGameSource.SnakeRoot => "snake",
-			LauncherGameSource.ManualBrowse => MultiLanguage.Get("FirstWindow.ManualGameRoute", "手动"),
+			LauncherGameSource.ManualBrowse => MultiLanguage.Get("FirstWindow.ManualGameRoute", "Manual"),
 			_ => CompatibilityDirectoryName + "/" + entry.ProfileId,
 		};
 	}
@@ -1641,6 +1629,7 @@ public partial class FirstWindow : Control
 		// Load the new game's pack selection BEFORE building the status hint,
 		// otherwise the hint counts the previous game's checkbox state.
 		LoadCompatPackEditForGame(entry);
+		UpdateSelectedGameDetailCard(entry);
 		UpdateSelectedGameCompatibilityHint(entry);
 		UpdateRemoveManualGameButtonState();
 	}
@@ -1736,6 +1725,7 @@ public partial class FirstWindow : Control
 				"; an external GEMUERA_COMPAT_PACKS environment variable is set alongside a per-game compatibility pack selection: this launch uses the per-game selection, and the external variable is treated as diagnostics input only.");
 		}
 		packWarning += compatPackMappingWarning;
+		UpdateSelectedGameDetailCard(entry);
 		statusLabel.Text = AdvancedCompatibilityEnabled
 			? string.Format(
 				MultiLanguage.Get("FirstWindow.StatusAdvancedMode",
@@ -1897,8 +1887,7 @@ public partial class FirstWindow : Control
 
 	static bool HasEraSubDirectory(string path, string name)
 	{
-		return uEmuera.Utils.DirectoryExists(path.TrimEnd('/', '\\') + "/" + name)
-			|| uEmuera.Utils.DirectoryExists(path.TrimEnd('/', '\\') + "/" + name.ToUpperInvariant());
+		return HasSubDirectoryCaseInsensitive(path, name);
 	}
 
 	static bool PathsEqual(string left, string right)

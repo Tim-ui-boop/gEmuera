@@ -296,6 +296,10 @@ public class EmueraThread
 					console.PressEnterKey(skipflag, submitInput, originalMouseButton != 0);
 					consumed = true;
 				}
+				catch (System.Exception ex)
+				{
+					GenericUtils.Error(EmueraLogCategory.Script, () => $"[EmueraThread] Unhandled error while processing input: {ex}");
+				}
 				finally
 				{
 					if (gEmuera.LegacyRunner.LegacyTrace.IsEnabled)

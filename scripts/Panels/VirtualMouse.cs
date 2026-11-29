@@ -260,6 +260,7 @@ public partial class VirtualMouse : Node2D
 		// 需要虚拟鼠标（机身按钮/触控板）的玩家可主动开启（Enable 负责置 Active，禁用态 Active 为 null）。
 		// EmueraContent 此时可能尚未创建，首次交互时补同步（其 _Ready 用 PointerGlobalPosition 初始化共享指针）。
 		// 禁用态隐藏机身：场景里 Sprite 默认可见，不 Enable 时要显式收起，否则会出现"看得见却点不动"的死鼠标。
+		SetProcess(false);
 		RefreshBodyVisibility();
 	}
 
@@ -310,6 +311,7 @@ public partial class VirtualMouse : Node2D
 	{
 		enabled = true;
 		Active = this;
+		SetProcess(true);
 		ResetGestureState();
 		// 重新应用缩放/标注布局：禁用期间 OptionWindow 改缩放时 Active 为空、RefreshScale 被跳过，
 		// 重开时若不补应用，机身会带着旧 Scale 显示（修复）。
@@ -330,6 +332,7 @@ public partial class VirtualMouse : Node2D
 	{
 		ResetGestureState();
 		enabled = false;
+		SetProcess(false);
 		if (Active == this)
 			Active = null;
 		EmueraContent.instance?.VirtualCursorClearHover();
@@ -355,6 +358,8 @@ public partial class VirtualMouse : Node2D
 		// godot-master「Input Eaten」诊断：用 _Input（先于 GUI 分发）直接接管机身触摸并消费。
 		// 机身外仍交给内容转发（触控板 + 双指缩放），不破坏缩放。
 		if (!enabled)
+			return;
+		if (EmueraContent.instance != null && EmueraContent.instance.IsModalOverlayBlockingVirtualMouse)
 			return;
 		bool isPointer = IsPressEvent(@event, out int idx, out Vector2 pos)
 			|| IsDragEvent(@event, out idx, out pos, out _)

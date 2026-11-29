@@ -5,11 +5,13 @@ using MinorShift.Emuera.GameProc;
 // geometry instead of relying on desktop-style fixed placement.
 public partial class Inputpad : Control
 {
+	CanvasLayer overlayLayer;
 	PanelContainer panel;
 	HBoxContainer hbox;
 	LineEdit inputField;
 	Button confirmBtn;
 	Button repeatBtn;
+	Button closeBtn;
 	string lastInput;
 	int lastKeyboardHeight = -1;
 	// IME 高度查询节流：可见期间不必每帧调用 DisplayServer 原生查询，
@@ -43,10 +45,15 @@ public partial class Inputpad : Control
 		MouseFilter = MouseFilterEnum.Ignore;
 		SetProcess(false);
 
+		overlayLayer = new CanvasLayer();
+		overlayLayer.Layer = 96;
+		overlayLayer.Visible = false;
+		AddChild(overlayLayer);
+
 		panel = new PanelContainer();
 		panel.SetAnchorsPreset(LayoutPreset.TopLeft);
 		panel.MouseFilter = Control.MouseFilterEnum.Stop;
-		AddChild(panel);
+		overlayLayer.AddChild(panel);
 
 		var style = GEmueraTheme.SurfaceStyle(
 			GEmueraTheme.WithAlpha(GEmueraTheme.SurfaceRaised, 0.94f),
@@ -86,6 +93,14 @@ public partial class Inputpad : Control
 		EmueraContent.StyleButton(repeatBtn);
 		repeatBtn.Pressed += OnRepeat;
 		hbox.AddChild(repeatBtn);
+
+		closeBtn = new Button();
+		closeBtn.Text = "✕";
+		closeBtn.CustomMinimumSize = new Vector2(46, 48);
+		closeBtn.AddThemeFontSizeOverride("font_size", 16);
+		EmueraContent.StyleButton(closeBtn);
+		closeBtn.Pressed += HidePad;
+		hbox.AddChild(closeBtn);
 
 		ApplyPanelLayout();
 	}
@@ -132,13 +147,15 @@ public partial class Inputpad : Control
 			var viewportSize = safeRect.Size;
 			int keyboardHeight = GetVirtualKeyboardHeight();
 			lastKeyboardHeight = keyboardHeight;
+			float logicalKeyboardHeight = ConvertKeyboardHeightToViewportUnits(keyboardHeight);
 			Position = safeRect.Position;
 			Size = viewportSize;
-			float left = SideMargin;
-			float right = SideMargin;
-			float bottomInset = BottomMargin + keyboardHeight;
-			var width = Mathf.Max(1, viewportSize.X - left - right);
-			panel.Position = new Vector2(left, Mathf.Max(0, viewportSize.Y - bottomInset - PanelHeight));
+			float left = safeRect.Position.X + SideMargin;
+			float width = Mathf.Max(1, viewportSize.X - SideMargin * 2);
+			float panelY = Mathf.Max(
+				safeRect.Position.Y + 8,
+				safeRect.Position.Y + viewportSize.Y - BottomMargin - logicalKeyboardHeight - PanelHeight);
+			panel.Position = new Vector2(left, panelY);
 			panel.CustomMinimumSize = new Vector2(0, PanelHeight);
 			panel.Size = new Vector2(width, PanelHeight);
 		}
@@ -155,6 +172,20 @@ public partial class Inputpad : Control
 		if (!OS.HasFeature("mobile"))
 			return 0;
 		return System.Math.Max(0, DisplayServer.VirtualKeyboardGetHeight());
+	}
+
+	float ConvertKeyboardHeightToViewportUnits(int rawPhysicalKeyboardHeight)
+	{
+		if (rawPhysicalKeyboardHeight <= 0)
+			return 0f;
+		var viewport = GetViewport();
+		var windowSize = DisplayServer.WindowGetSize();
+		if (viewport == null || windowSize.Y <= 0)
+			return rawPhysicalKeyboardHeight;
+		float visibleHeight = viewport.GetVisibleRect().Size.Y;
+		if (visibleHeight <= 0)
+			return rawPhysicalKeyboardHeight;
+		return rawPhysicalKeyboardHeight * (visibleHeight / windowSize.Y);
 	}
 
 	// Re-read cached MultiLanguage texts after a language change. Idempotent.
@@ -222,6 +253,8 @@ public partial class Inputpad : Control
 	{
 		ApplyPanelLayout();
 		Visible = true;
+		if (overlayLayer != null)
+			overlayLayer.Visible = true;
 		SetProcess(true);
 		GetParent()?.MoveChild(this, GetParent().GetChildCount() - 1);
 		inputField.Text = "";
@@ -232,6 +265,8 @@ public partial class Inputpad : Control
 	public void HidePad()
 	{
 		Visible = false;
+		if (overlayLayer != null)
+			overlayLayer.Visible = false;
 		SetProcess(false);
 		lastKeyboardHeight = -1;
 		inputField.Text = "";
@@ -255,14 +290,15 @@ public partial class Inputpad : Control
 	{
 		if (inputField == null || confirmBtn == null || repeatBtn == null)
 			return;
+		int uiFontSize = Mathf.Clamp(fontSize, 14, 17);
 		if (font != null)
 		{
 			inputField.AddThemeFontOverride("font", font);
 			confirmBtn.AddThemeFontOverride("font", font);
 			repeatBtn.AddThemeFontOverride("font", font);
 		}
-		inputField.AddThemeFontSizeOverride("font_size", fontSize);
-		confirmBtn.AddThemeFontSizeOverride("font_size", fontSize);
-		repeatBtn.AddThemeFontSizeOverride("font_size", fontSize);
+		inputField.AddThemeFontSizeOverride("font_size", uiFontSize);
+		confirmBtn.AddThemeFontSizeOverride("font_size", Mathf.Clamp(uiFontSize - 1, 14, 16));
+		repeatBtn.AddThemeFontSizeOverride("font_size", Mathf.Clamp(uiFontSize - 1, 14, 16));
 	}
 }

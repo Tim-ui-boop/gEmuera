@@ -97,11 +97,11 @@ public partial class FirstWindow : Control
 			null);
 		body.AddChild(mirrorToGodotToggle);
 
-		// 初始同步：日志总开关关闭时，持续文件日志开关置灰。
-		OnLoggingEnabledToggled(loggingEnabledToggle.ButtonPressed);
-
 		body.AddChild(CreateLogLevelRow());
 		body.AddChild(CreateLogCategoryGrid());
+
+		// Sync sub-control disabled state AFTER all logging controls are constructed.
+		OnLoggingEnabledToggled(loggingEnabledToggle.ButtonPressed);
 
 		mobileLayoutLoggingToggle = CreateSettingsToggle(
 			MultiLanguage.Get("FirstWindow.MobileLayoutLogging", "布局诊断日志"),
@@ -286,9 +286,17 @@ public partial class FirstWindow : Control
 
 	void OnLoggingEnabledToggled(bool enabled)
 	{
-		// 日志总开关关闭时，其余日志子开关失去意义，直接禁用避免误导。
 		if (fileSinkToggle != null)
 			fileSinkToggle.Disabled = !enabled;
+		if (mirrorToGodotToggle != null)
+			mirrorToGodotToggle.Disabled = !enabled;
+		if (logLevelOption != null)
+			logLevelOption.Disabled = !enabled;
+		for (int i = 0; i < logCategoryToggles.Count; i++)
+		{
+			if (logCategoryToggles[i] != null)
+				logCategoryToggles[i].Disabled = !enabled;
+		}
 	}
 
 	static void LoadLauncherDebugSettings()

@@ -1,0 +1,452 @@
+using Godot;
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+// Responsive modern launcher layout (landscape-first two-pane + adaptive portrait),
+// live game search filter, header language/refresh controls, and selected-game detail card.
+public partial class FirstWindow
+{
+	BoxContainer launcherBodyBox;
+	BoxContainer tabRailContainer;
+	Control tabRailSpacer;
+	BoxContainer gamesSplitBox;
+	VBoxContainer gamesListPane;
+	PanelContainer gameDetailCard;
+	LineEdit gameSearchEdit;
+	Label detailGameTitleLabel;
+	Label detailGamePathLabel;
+	Label detailRouteBadgeLabel;
+	Label detailPacksBadgeLabel;
+	Button detailCompatShortcutButton;
+	CheckButton detailLandscapeLockToggle;
+	Label headerTitleLabel;
+	Button headerRefreshButton;
+	OptionButton headerLanguageOption;
+	OptionButton headerUiScaleOption;
+	Button headerRotateButton;
+	Label gamesCountLabel;
+	readonly List<LauncherGameEntry> allScannedGameEntries = new();
+	bool lastLauncherPortraitMode = false;
+	bool launcherPortraitInitialized = false;
+
+	static readonly (string Code, string Display)[] LauncherLanguageOptions =
+	{
+		("en_us", "English"),
+		("zh_cn", "中文"),
+		("jp", "日本語"),
+	};
+
+	Control CreateHeaderLanguageOption()
+	{
+		var option = new OptionButton();
+		option.CustomMinimumSize = new Vector2(104, 40);
+		option.TooltipText = MultiLanguage.Get("FirstWindow.LanguageHint", "Switch interface language");
+		for (int i = 0; i < LauncherLanguageOptions.Length; i++)
+			option.AddItem(LauncherLanguageOptions[i].Display, i);
+
+		SyncHeaderLanguageSelection(option);
+		option.ItemSelected += index =>
+		{
+			if (index < 0 || index >= LauncherLanguageOptions.Length)
+				return;
+			MultiLanguage.Load(LauncherLanguageOptions[index].Code);
+		};
+		headerLanguageOption = option;
+		return option;
+	}
+
+	static void SyncHeaderLanguageSelection(OptionButton option)
+	{
+		if (option == null || !GodotObject.IsInstanceValid(option))
+			return;
+		string current = MultiLanguage.CurrentLanguage;
+		int selected = 0;
+		for (int i = 0; i < LauncherLanguageOptions.Length; i++)
+		{
+			if (string.Equals(LauncherLanguageOptions[i].Code, current, StringComparison.OrdinalIgnoreCase))
+			{
+				selected = i;
+				break;
+			}
+		}
+		option.Select(selected);
+	}
+
+	Control CreateModernGameContent()
+	{
+		gamesSplitBox = new BoxContainer();
+		gamesSplitBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		gamesSplitBox.SizeFlagsVertical = SizeFlags.ExpandFill;
+		gamesSplitBox.AddThemeConstantOverride("separation", 12);
+
+		// Left pane (landscape) / Top pane (portrait): search + game list + browse actions.
+		gamesListPane = new VBoxContainer();
+		gamesListPane.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		gamesListPane.SizeFlagsVertical = SizeFlags.ExpandFill;
+		gamesListPane.SizeFlagsStretchRatio = 1.45f;
+		gamesListPane.AddThemeConstantOverride("separation", 8);
+		gamesSplitBox.AddChild(gamesListPane);
+
+		var searchRow = new HBoxContainer();
+		searchRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		searchRow.AddThemeConstantOverride("separation", 8);
+		gamesListPane.AddChild(searchRow);
+
+		gameSearchEdit = new LineEdit();
+		gameSearchEdit.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		gameSearchEdit.CustomMinimumSize = new Vector2(0, 42);
+		gameSearchEdit.PlaceholderText = MultiLanguage.Get("FirstWindow.SearchPlaceholder", "Filter games...");
+		gameSearchEdit.ClearButtonEnabled = true;
+		gameSearchEdit.AddThemeFontSizeOverride("font_size", 15);
+		gameSearchEdit.TextChanged += OnGameSearchTextChanged;
+		searchRow.AddChild(gameSearchEdit);
+
+		gamesCountLabel = new Label();
+		gamesCountLabel.VerticalAlignment = VerticalAlignment.Center;
+		gamesCountLabel.AddThemeFontSizeOverride("font_size", 13);
+		gamesCountLabel.AddThemeColorOverride("font_color", GEmueraTheme.TextDim);
+		searchRow.AddChild(gamesCountLabel);
+
+		gameList = new ItemList();
+		gameList.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		gameList.SizeFlagsVertical = SizeFlags.ExpandFill;
+		gameList.CustomMinimumSize = new Vector2(0, 140);
+		gameList.AddThemeFontSizeOverride("font_size", 18);
+		gameList.AddThemeConstantOverride("v_separation", 10);
+		gameList.AddThemeConstantOverride("line_separation", 6);
+		GEmueraTheme.ApplyItemList(gameList);
+		ApplyWideVerticalScrollbar(gameList.GetVScrollBar());
+		gameList.ItemSelected += OnGameSelected;
+		gameList.ItemActivated += OnGameActivated;
+		gamesListPane.AddChild(gameList);
+
+		gamesListPane.AddChild(CreateGameBrowseControls());
+
+		// Right pane (landscape) / Bottom card (portrait): selected game details + Play CTA.
+		gameDetailCard = CreatePanel(GEmueraTheme.SurfaceRaised, GEmueraTheme.BorderStrong, false);
+		gameDetailCard.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		gameDetailCard.SizeFlagsVertical = SizeFlags.ExpandFill;
+		gameDetailCard.SizeFlagsStretchRatio = 1.0f;
+		gamesSplitBox.AddChild(gameDetailCard);
+
+		var detailMargin = new MarginContainer();
+		detailMargin.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		detailMargin.SizeFlagsVertical = SizeFlags.ExpandFill;
+		detailMargin.AddThemeConstantOverride("margin_left", 14);
+		detailMargin.AddThemeConstantOverride("margin_top", 14);
+		detailMargin.AddThemeConstantOverride("margin_right", 14);
+		detailMargin.AddThemeConstantOverride("margin_bottom", 14);
+		gameDetailCard.AddChild(detailMargin);
+
+		var detailBox = new VBoxContainer();
+		detailBox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		detailBox.SizeFlagsVertical = SizeFlags.ExpandFill;
+		detailBox.AddThemeConstantOverride("separation", 10);
+		detailMargin.AddChild(detailBox);
+
+		detailGameTitleLabel = new Label();
+		detailGameTitleLabel.Text = MultiLanguage.Get("FirstWindow.SelectGamePrompt", "Select a game");
+		detailGameTitleLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		detailGameTitleLabel.AddThemeFontSizeOverride("font_size", 20);
+		detailGameTitleLabel.AddThemeColorOverride("font_color", GEmueraTheme.TextPrimary);
+		detailBox.AddChild(detailGameTitleLabel);
+
+		detailGamePathLabel = new Label();
+		detailGamePathLabel.Text = "";
+		detailGamePathLabel.AutowrapMode = TextServer.AutowrapMode.Arbitrary;
+		detailGamePathLabel.AddThemeFontSizeOverride("font_size", 12);
+		detailGamePathLabel.AddThemeColorOverride("font_color", GEmueraTheme.TextDim);
+		detailBox.AddChild(detailGamePathLabel);
+
+		var badgeRow = new HFlowContainer();
+		badgeRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		badgeRow.AddThemeConstantOverride("h_separation", 8);
+		badgeRow.AddThemeConstantOverride("v_separation", 6);
+		detailBox.AddChild(badgeRow);
+
+		detailRouteBadgeLabel = CreateInfoChip("");
+		detailRouteBadgeLabel.Visible = false;
+		badgeRow.AddChild(detailRouteBadgeLabel);
+
+		detailPacksBadgeLabel = CreateInfoChip("");
+		detailPacksBadgeLabel.Visible = false;
+		badgeRow.AddChild(detailPacksBadgeLabel);
+
+		detailCompatShortcutButton = new Button();
+		detailCompatShortcutButton.Text = MultiLanguage.Get("FirstWindow.AdjustCompatShortcut", "Compatibility & Packs ->");
+		detailCompatShortcutButton.CustomMinimumSize = new Vector2(0, 42);
+		detailCompatShortcutButton.AddThemeFontSizeOverride("font_size", 14);
+		GEmueraTheme.ApplyButton(detailCompatShortcutButton, GEmueraTheme.Surface, GEmueraTheme.Border);
+		detailCompatShortcutButton.Pressed += () => SelectLauncherTab(LauncherTab.Compat);
+		detailBox.AddChild(detailCompatShortcutButton);
+
+		if (OS.GetName() == "Android")
+		{
+			detailLandscapeLockToggle = new CheckButton();
+			detailLandscapeLockToggle.Text = MultiLanguage.Get("OptionWindow.LockLandscape", "Lock Landscape");
+			detailLandscapeLockToggle.ButtonPressed = ScreenOrientationSettings.LockLandscape;
+			detailLandscapeLockToggle.CustomMinimumSize = new Vector2(0, 42);
+			detailLandscapeLockToggle.AddThemeFontSizeOverride("font_size", 14);
+			detailLandscapeLockToggle.Toggled += enabled =>
+			{
+				ScreenOrientationSettings.LockLandscape = enabled;
+				if (!enabled)
+					AndroidWindowOrientationController.FollowDeviceOrientation = true;
+			};
+			detailBox.AddChild(detailLandscapeLockToggle);
+		}
+
+		var detailSpacer = new Control();
+		detailSpacer.SizeFlagsVertical = SizeFlags.ExpandFill;
+		detailBox.AddChild(detailSpacer);
+
+		startButton = new Button();
+		startButton.Text = MultiLanguage.Get("FirstWindow.Start", "Start");
+		startButton.Disabled = true;
+		startButton.CustomMinimumSize = new Vector2(0, 56);
+		startButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+		startButton.AddThemeFontSizeOverride("font_size", 19);
+		GEmueraTheme.ApplyAccentButton(startButton);
+		startButton.Pressed += OnStartPressed;
+		detailBox.AddChild(startButton);
+
+		return gamesSplitBox;
+	}
+
+	static Label CreateInfoChip(string text)
+	{
+		var label = new Label();
+		label.Text = text;
+		label.AddThemeFontSizeOverride("font_size", 12);
+		label.AddThemeColorOverride("font_color", GEmueraTheme.TextSecondary);
+		var chipStyle = GEmueraTheme.SurfaceStyle(
+			GEmueraTheme.WithAlpha(GEmueraTheme.Accent, 0.16f),
+			GEmueraTheme.WithAlpha(GEmueraTheme.Accent, 0.45f),
+			GEmueraTheme.SmallRadius,
+			1,
+			0,
+			null,
+			8, 8, 4, 4);
+		label.AddThemeStyleboxOverride("normal", chipStyle);
+		return label;
+	}
+
+	void UpdateSelectedGameDetailCard(LauncherGameEntry entry)
+	{
+		if (detailGameTitleLabel == null || !GodotObject.IsInstanceValid(detailGameTitleLabel))
+			return;
+
+		if (entry == null)
+		{
+			detailGameTitleLabel.Text = MultiLanguage.Get("FirstWindow.SelectGamePrompt", "Select a game");
+			detailGamePathLabel.Text = MultiLanguage.Get("FirstWindow.SelectGameHint",
+				"Pick a game from the list or tap Browse to add a folder.");
+			detailRouteBadgeLabel.Visible = false;
+			detailPacksBadgeLabel.Visible = false;
+			return;
+		}
+
+		detailGameTitleLabel.Text = entry.DisplayName;
+		detailGamePathLabel.Text = entry.GameRoot;
+
+		string effectiveProfile = GetSelectedCoreProfileName(entry);
+		detailRouteBadgeLabel.Text = string.Format(
+			MultiLanguage.Get("FirstWindow.DetailEngineBadge", "Engine: {0}"),
+			effectiveProfile);
+		detailRouteBadgeLabel.Visible = true;
+
+		int packCount = GetSelectedCompatPackCount();
+		detailPacksBadgeLabel.Text = packCount > 0
+			? string.Format(MultiLanguage.Get("FirstWindow.DetailPacksActive", "Packs: {0} active"), packCount)
+			: MultiLanguage.Get("FirstWindow.DetailPacksDefault", "Packs: Default");
+		detailPacksBadgeLabel.Visible = true;
+	}
+
+	void ApplyResponsiveLauncherLayout()
+	{
+		var viewport = GetViewport();
+		if (viewport == null || !IsInsideTree())
+			return;
+		Vector2 viewSize = viewport.GetVisibleRect().Size;
+		bool isPortrait = viewSize.Y > viewSize.X * 1.05f;
+		if (launcherPortraitInitialized && isPortrait == lastLauncherPortraitMode)
+			return;
+		launcherPortraitInitialized = true;
+		lastLauncherPortraitMode = isPortrait;
+
+		if (launcherBodyBox != null)
+			launcherBodyBox.Vertical = isPortrait;
+		if (tabRailContainer != null)
+		{
+			tabRailContainer.Vertical = !isPortrait;
+			tabRailContainer.CustomMinimumSize = isPortrait ? new Vector2(0, 46) : new Vector2(124, 0);
+			tabRailContainer.SizeFlagsHorizontal = isPortrait ? SizeFlags.ExpandFill : SizeFlags.ShrinkBegin;
+			tabRailContainer.SizeFlagsVertical = isPortrait ? SizeFlags.ShrinkBegin : SizeFlags.ExpandFill;
+		}
+		if (tabRailSpacer != null)
+			tabRailSpacer.Visible = !isPortrait;
+
+		Button[] tabButtons = { gameTabButton, compatTabButton, diagnosticsTabButton, manualTabButton };
+		foreach (var btn in tabButtons)
+		{
+			if (btn == null) continue;
+			btn.CustomMinimumSize = isPortrait ? new Vector2(64, 44) : new Vector2(120, 50);
+		}
+
+		if (gamesSplitBox != null)
+			gamesSplitBox.Vertical = isPortrait;
+		if (gameDetailCard != null)
+		{
+			gameDetailCard.SizeFlagsVertical = isPortrait ? SizeFlags.ShrinkEnd : SizeFlags.ExpandFill;
+			gameDetailCard.SizeFlagsStretchRatio = isPortrait ? 0.0f : 1.0f;
+		}
+		if (gamesListPane != null)
+			gamesListPane.SizeFlagsStretchRatio = isPortrait ? 1.0f : 1.45f;
+	}
+
+	void OnGameSearchTextChanged(string query)
+	{
+		string selectedPath = TryGetSelectedGameEntry(out var current) ? current.GameRoot : LoadLastGamePath();
+		RebuildVisibleGameListFromFilter(selectedPath);
+	}
+
+	void RebuildVisibleGameListFromFilter(string preferredPath)
+	{
+		string filter = gameSearchEdit != null ? (gameSearchEdit.Text ?? "").Trim() : "";
+		gameList.Clear();
+		gameEntries.Clear();
+		startButton.Disabled = true;
+
+		var filtered = new List<LauncherGameEntry>();
+		foreach (var entry in allScannedGameEntries)
+		{
+			if (string.IsNullOrEmpty(filter)
+				|| entry.DisplayName.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0
+				|| entry.GameRoot.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0)
+			{
+				filtered.Add(entry);
+			}
+		}
+
+		var duplicateDisplayNames = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+		foreach (LauncherGameEntry entry in filtered)
+		{
+			duplicateDisplayNames.TryGetValue(entry.DisplayName, out int count);
+			duplicateDisplayNames[entry.DisplayName] = count + 1;
+		}
+
+		foreach (LauncherGameEntry entry in filtered)
+		{
+			string label = duplicateDisplayNames[entry.DisplayName] > 1
+				? $"{entry.DisplayName} ({GetEntryRouteDescription(entry)})"
+				: entry.DisplayName;
+			gameList.AddItem(label);
+			gameEntries.Add(entry);
+			if (PathsEqual(entry.GameRoot, preferredPath))
+			{
+				gameList.Select(gameList.ItemCount - 1);
+				startButton.Disabled = false;
+			}
+		}
+
+		if (gamesCountLabel != null)
+		{
+			gamesCountLabel.Text = allScannedGameEntries.Count > 0
+				? (filtered.Count == allScannedGameEntries.Count
+					? $"{filtered.Count}"
+					: $"{filtered.Count}/{allScannedGameEntries.Count}")
+				: "";
+		}
+
+		if (gameList.ItemCount == 0 && allScannedGameEntries.Count > 0 && !string.IsNullOrEmpty(filter))
+		{
+			gameList.AddItem(MultiLanguage.Get("FirstWindow.NoSearchMatch", "No games match filter"));
+			gameList.SetItemDisabled(0, true);
+		}
+		else if (gameList.ItemCount > 0 && gameList.GetSelectedItems().Length == 0)
+		{
+			gameList.Select(0);
+			startButton.Disabled = false;
+		}
+
+		if (TryGetSelectedGameEntry(out LauncherGameEntry selected))
+		{
+			LoadCompatPackEditForGame(selected);
+			UpdateSelectedGameDetailCard(selected);
+		}
+		else
+		{
+			SetCompatPackControlsEnabled(false);
+			UpdateSelectedGameDetailCard(null);
+		}
+		UpdateRemoveManualGameButtonState();
+	}
+
+	void OnLauncherLanguageChanged()
+	{
+		if (!IsInsideTree() || IsQueuedForDeletion())
+			return;
+		if (headerTitleLabel != null && GodotObject.IsInstanceValid(headerTitleLabel))
+			headerTitleLabel.Text = MultiLanguage.Get("FirstWindow.Title", "gEmuera");
+		if (headerRefreshButton != null && GodotObject.IsInstanceValid(headerRefreshButton))
+			headerRefreshButton.TooltipText = MultiLanguage.Get("FirstWindow.RefreshGames", "Rescan game folders");
+		if (headerUiScaleOption != null && GodotObject.IsInstanceValid(headerUiScaleOption))
+		{
+			int percent = Mathf.RoundToInt(UiScaleHelper.current * 100);
+			headerUiScaleOption.Text = MultiLanguage.Get("FirstWindow.UiScale", "UI") + " " + percent + "%";
+		}
+		if (headerRotateButton != null && GodotObject.IsInstanceValid(headerRotateButton))
+			headerRotateButton.Text = MultiLanguage.Get("FirstWindow.Rotate", "Rotate");
+		SyncHeaderLanguageSelection(headerLanguageOption);
+
+		if (gameTabButton != null) gameTabButton.Text = MultiLanguage.Get("FirstWindow.GameTab", "Games");
+		if (compatTabButton != null) compatTabButton.Text = MultiLanguage.Get("FirstWindow.CompatTab", "Compat");
+		if (diagnosticsTabButton != null) diagnosticsTabButton.Text = MultiLanguage.Get("FirstWindow.DebugLogButton", "Debug / Logs");
+		if (manualTabButton != null) manualTabButton.Text = MultiLanguage.Get("FirstWindow.ManualButton", "Manual");
+		if (startButton != null) startButton.Text = MultiLanguage.Get("FirstWindow.Start", "Start");
+		if (gameSearchEdit != null) gameSearchEdit.PlaceholderText = MultiLanguage.Get("FirstWindow.SearchPlaceholder", "Filter games...");
+		if (detailCompatShortcutButton != null)
+			detailCompatShortcutButton.Text = MultiLanguage.Get("FirstWindow.AdjustCompatShortcut", "Compatibility & Packs ->");
+		if (detailLandscapeLockToggle != null)
+			detailLandscapeLockToggle.Text = MultiLanguage.Get("OptionWindow.LockLandscape", "Lock Landscape");
+
+		if (TryGetSelectedGameEntry(out var entry))
+		{
+			UpdateSelectedGameDetailCard(entry);
+			UpdateSelectedGameCompatibilityHint(entry);
+		}
+		else
+		{
+			UpdateSelectedGameDetailCard(null);
+		}
+	}
+
+	static bool HasSubDirectoryCaseInsensitive(string path, string name)
+	{
+		if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(name))
+			return false;
+		string trimmed = path.TrimEnd('/', '\\');
+		if (uEmuera.Utils.DirectoryExists(trimmed + "/" + name)
+			|| uEmuera.Utils.DirectoryExists(trimmed + "/" + name.ToUpperInvariant()))
+			return true;
+
+		// Android filesystem is case-sensitive: catch mixed-case folders like "Erb" or "Csv".
+		try
+		{
+			using var dir = DirAccess.Open(trimmed);
+			if (dir == null)
+				return false;
+			foreach (string sub in dir.GetDirectories())
+			{
+				if (string.Equals(sub, name, StringComparison.OrdinalIgnoreCase))
+					return true;
+			}
+		}
+		catch
+		{
+			// Ignore IO permission errors; treated as absent.
+		}
+		return false;
+	}
+}

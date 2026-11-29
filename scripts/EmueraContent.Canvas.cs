@@ -697,14 +697,13 @@ public partial class EmueraContent
 		EnsureLineLayout();
 		ReleaseStaleCanvasOverlayRows();
 		var visible = GetVisibleCanvasContentRange();
+		List<int> stalePositionedRows = null;
 		foreach (int lineNo in canvasRowsWithPositionedNodes)
 		{
 			if (!lineNumbers.Contains(lineNo))
 			{
-				// 行已被 CLEARLINE/重绘删除，但 overlay 还没有被释放时，不能让
-				// 旧图片继续按最后一次可见位置飘在屏幕上。
-				ReleaseCanvasImageOverlays(lineNo);
-				ReleaseCanvasDivOverlays(lineNo);
+				stalePositionedRows ??= new List<int>();
+				stalePositionedRows.Add(lineNo);
 				continue;
 			}
 			float y = GetLineTopByLayout(lineNo);
@@ -735,6 +734,16 @@ public partial class EmueraContent
 					UpdateCanvasDivOverlay(overlay, y, visible);
 					divOverlays[i] = overlay;
 				}
+			}
+		}
+		if (stalePositionedRows != null)
+		{
+			for (int i = 0; i < stalePositionedRows.Count; i++)
+			{
+				int staleLineNo = stalePositionedRows[i];
+				ReleaseCanvasImageOverlays(staleLineNo);
+				ReleaseCanvasDivOverlays(staleLineNo);
+				canvasRowsWithPositionedNodes.Remove(staleLineNo);
 			}
 		}
 		canvasOverlayRowsDirty = false;

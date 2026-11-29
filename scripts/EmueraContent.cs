@@ -937,82 +937,9 @@ public partial class EmueraContent : Control
 		AddChild(rootContent);
 
 		// Menu bar on a separate CanvasLayer so it doesn't block click-to-advance.
-		// Toggle sits in the top-right corner; tapping it expands icons to the left.
-		menuLayer = new CanvasLayer();
-		menuLayer.Layer = 100;
-		AddChild(menuLayer);
-
+		// Modern top-right collapsible menu drawer (built in EmueraContent.MenuDrawer.cs).
+		BuildModernSystemMenu();
 		BuildTooltipLayer();
-
-		menuRoot = new BoxContainer();
-		menuRoot.AnchorLeft = 1;
-		menuRoot.AnchorRight = 1;
-		menuRoot.AnchorTop = 0;
-		menuRoot.AnchorBottom = 0;
-		menuRoot.GrowHorizontal = Control.GrowDirection.Begin;
-		menuRoot.OffsetRight = -4;
-		menuRoot.OffsetTop = 4;
-		menuRoot.MouseFilter = MouseFilterEnum.Pass;
-		menuRoot.AddThemeConstantOverride("separation", 4);
-		menuLayer.AddChild(menuRoot);
-
-		// Panel holding the 9 action icons (hidden until toggled).
-		// Placed BEFORE the toggle in the HBox so it sits on the toggle's left.
-		var menuPanel = new PanelContainer();
-		menuPanelContainer = menuPanel;
-		menuPanel.MouseFilter = MouseFilterEnum.Stop;
-		var menuPanelStyle = GEmueraTheme.SurfaceStyle(
-			GEmueraTheme.SurfaceRaised,
-			GEmueraTheme.Border,
-			GEmueraTheme.SmallRadius,
-			1,
-			6,
-			new Vector2(0, 3),
-			4, 4, 2, 2);
-		menuPanel.AddThemeStyleboxOverride("panel", menuPanelStyle);
-		menuPanel.Visible = false;
-		menuRoot.AddChild(menuPanel);
-
-		menuExpandedBar = new BoxContainer();
-		menuExpandedBar.AddThemeConstantOverride("separation", 6);
-		menuPanel.AddChild(menuExpandedBar);
-
-		menuBar = menuExpandedBar;
-		AddIconButton("res://assets/icons/return.svg", OnBackPressed);
-		AddIconButton("res://assets/icons/restart.svg", OnRestartPressed);
-		AddIconButton("res://assets/icons/options.svg", OnOptionsPressed);
-		inputMenuButton = AddIconButton("res://assets/icons/io_input.svg", OnInputTogglePressed);
-		quickMenuButton = AddIconButton("res://assets/icons/quick.svg", OnQuickTogglePressed);
-		// 「面板回位」：悬浮浮层被拖远/跨方向坐标陈旧而难以看到时，从系统菜单
-		// 一键回当前方向目标角（右下；翻转开=左下）。入口必须放在面板之外——
-		// 面板本身不可见时，面板上的任何按钮都够不着（2026-11-22 用户裁定）。
-		quickRehomeMenuButton = AddIconButton("res://assets/icons/rehome.svg", OnQuickRehomePressed);
-		quickRehomeMenuButton.Disabled = !IsQuickFloatingOverlayActive;
-		autoSkipMenuButton = AddIconButton("res://assets/icons/auto_skip.svg", OnAutoSkipTogglePressed);
-		AddIconButton("res://assets/icons/menu_save_log.svg", OnSaveLogPressed);
-		AddIconButton("res://assets/icons/Title.svg", OnGotoTitlePressed);
-		AddIconButton("res://assets/icons/exit.svg", OnExitPressed);
-		scaleMenuButton = AddIconButton("res://assets/icons/scale.svg", OnScaleTogglePressed);
-		mouseMenuButton = AddIconButton("res://assets/icons/mouse.svg", OnVirtualMouseTogglePressed);
-		// 手动旋转：入口与其它系统功能并列，免去进设置页找。
-		// 全平台显示，非 Android 置灰（便于确认功能存在）。
-		rotateMenuButton = AddIconButton("res://assets/icons/rotate.svg", OnRotateScreenPressed);
-		rotateMenuButton.Disabled = OS.GetName() != "Android";
-
-		// Toggle at the right edge (last child = rightmost in HBox).
-		var menuToggleBtn = new TextureButton();
-		menuToggleButton = menuToggleBtn;
-		menuToggleBtn.CustomMinimumSize = new Vector2(SystemButtonTouchSize, SystemButtonTouchSize);
-		menuToggleBtn.StretchMode = TextureButton.StretchModeEnum.KeepAspectCentered;
-		// 顶部对齐（不拉伸）：竖屏时面板很高（12 个图标竖排），HBox 会把 toggle 拉伸到
-		// 面板高度、图形垂直居中，导致展开/收起时按钮位置上下跳动（用户反馈「乱跑」）。
-		menuToggleBtn.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-		menuToggleBtn.MouseFilter = MouseFilterEnum.Stop;
-		StyleSystemIconButton(menuToggleBtn);
-		if (ResourceLoader.Exists("res://assets/icons/menu.svg"))
-			menuToggleBtn.TextureNormal = ResourceLoader.Load<Texture2D>("res://assets/icons/menu.svg");
-		WireSystemButton(menuToggleBtn, OnMenuTogglePressed);
-		menuRoot.AddChild(menuToggleBtn);
 
 		// 系统菜单贴右上角：只应用上/右两条安全区 inset，基值 4 与创建时的
 		// OffsetTop/OffsetRight 一致。由 ApplySafeAreaLayout 显式驱动
@@ -1034,6 +961,7 @@ public partial class EmueraContent : Control
 		// Tool overlays are siblings of the console so their CanvasLayer/z-order
 		// and input capture are independent from the scrollable console content.
 		quickButtons = (QuickButtons)QuickButtonsScene.Instantiate();
+		quickButtons.PadHidden += UpdateSystemButtonVisuals;
 		MountQuickButtonsHost();
 
 		// 共享虚拟指针层（可见光标）：唯一输入设备 VirtualMouse 驱动同一个指针，
@@ -1046,9 +974,11 @@ public partial class EmueraContent : Control
 			VirtualCursorSynchronizePosition(activeMouse.PointerGlobalPosition);
 
 		inputpad = (Inputpad)InputpadScene.Instantiate();
+		inputpad.PadHidden += UpdateSystemButtonVisuals;
 		AddChild(inputpad);
 
 		scalepad = (Scalepad)ScalepadScene.Instantiate();
+		scalepad.PadHidden += UpdateSystemButtonVisuals;
 		AddChild(scalepad);
 
 		optionWindow = (OptionWindow)OptionWindowScene.Instantiate();
@@ -1070,17 +1000,14 @@ public partial class EmueraContent : Control
 		rootContent.AddChild(scrollContainer);
 
 		inProcessLabel = new Label();
-		inProcessLabel.AnchorLeft = 0;
-		inProcessLabel.AnchorTop = 0;
-		inProcessLabel.AnchorRight = 1;
-		inProcessLabel.AnchorBottom = 0;
-		inProcessLabel.OffsetTop = 4;
-		inProcessLabel.OffsetBottom = 32;
 		inProcessLabel.Text = MultiLanguage.Get("EmueraContent.InProcess", "Processing...");
 		inProcessLabel.MouseFilter = MouseFilterEnum.Ignore;
 		inProcessLabel.ZIndex = 20;
-		ApplyFont(inProcessLabel);
+		if (mainFont != null)
+			inProcessLabel.AddThemeFontOverride("font", mainFont);
+		StyleInProcessPill();
 		inProcessLabel.HorizontalAlignment = HorizontalAlignment.Center;
+		inProcessLabel.VerticalAlignment = VerticalAlignment.Center;
 		inProcessLabel.Visible = false;
 		rootContent.AddChild(inProcessLabel);
 
@@ -1227,6 +1154,8 @@ public partial class EmueraContent : Control
 			msgBoxCancelBtn.Text = MultiLanguage.Get("MsgBox.Cancel", "Cancel");
 		inputpad?.RefreshUiTexts();
 		scalepad?.RefreshUiTexts();
+		quickButtons?.RefreshUiTexts();
+		RefreshMenuDrawerTexts();
 	}
 
 	// Clear all generated console state. This is used for title changes/reloads
@@ -1291,10 +1220,7 @@ public partial class EmueraContent : Control
 	{
 		if (what != NotificationWMGoBackRequest)
 			return;
-		// msgBox 已打开（确认框/等待提示）时忽略重复返回，避免重置已弹出的对话框。
-		if (msgBox == null || msgBox.Visible)
-			return;
-		RequestExitWithConfirmation();
+		HandleAndroidBackPressed();
 	}
 
 	int FontSize => Config.FontSize > 0 ? Config.FontSize : 18;
@@ -1763,16 +1689,27 @@ public partial class EmueraContent : Control
 	void WireSystemButton(TextureButton btn, System.Action callback)
 	{
 		bool tracking = false;
+		bool trackingIsTouch = false;
 		bool moved = false;
+		ulong lastTouchMsec = 0;
 		Vector2 start = Vector2.Zero;
 		btn.GuiInput += inputEvent =>
 		{
+			bool isTouchEvent = inputEvent is InputEventScreenTouch || inputEvent is InputEventScreenDrag;
 			if (!TryGetPointer(inputEvent, out var position, out var pressed, out var released, out var motion))
+				return;
+
+			// Guard against Android's emulate_mouse_from_touch delivering a synthetic
+			// mouse press/release right after a touch event on the same button.
+			if (!isTouchEvent && lastTouchMsec > 0 && Time.GetTicksMsec() - lastTouchMsec < 250)
 				return;
 
 			if (pressed)
 			{
 				tracking = true;
+				trackingIsTouch = isTouchEvent;
+				if (isTouchEvent)
+					lastTouchMsec = Time.GetTicksMsec();
 				moved = false;
 				start = position;
 				AnimateSystemButtonPress(btn, GEmueraTheme.PressScale);
@@ -1780,8 +1717,11 @@ public partial class EmueraContent : Control
 				return;
 			}
 
-			if (!tracking)
+			if (!tracking || trackingIsTouch != isTouchEvent)
 				return;
+
+			if (isTouchEvent)
+				lastTouchMsec = Time.GetTicksMsec();
 
 			if (motion)
 			{
@@ -2740,6 +2680,7 @@ public partial class EmueraContent : Control
 		}
 		graphicsImageTextureCache.Clear();
 		graphicsImagePinCounts.Clear();
+		displayAtlasCache.Clear();
 		foreach (var texture in retiredGraphicsImageTextures)
 		{
 			if (texture != null)
@@ -2964,7 +2905,10 @@ public partial class EmueraContent : Control
 		if (!lineSizes.TryGetValue(lineNo, out var size))
 		{
 			if (removedVisualWidest)
-				RecalculateVisualLineMetrics();
+			{
+				if (deferLineMetricsRecalc) deferredVisualMetricsDirty = true;
+				else RecalculateVisualLineMetrics();
+			}
 			if (removedNumber)
 				MarkLineLayoutDirty();
 			return;
@@ -2972,9 +2916,15 @@ public partial class EmueraContent : Control
 		lineSizes.Remove(lineNo);
 		totalLineHeight = System.Math.Max(0, totalLineHeight - size.Y);
 		if (size.X >= widestLineWidth)
-			RecalculateWidestLineWidth();
+		{
+			if (deferLineMetricsRecalc) deferredWidestLineDirty = true;
+			else RecalculateWidestLineWidth();
+		}
 		if (removedVisualWidest)
-			RecalculateVisualLineMetrics();
+		{
+			if (deferLineMetricsRecalc) deferredVisualMetricsDirty = true;
+			else RecalculateVisualLineMetrics();
+		}
 		MarkLineLayoutDirty();
 	}
 
@@ -4876,13 +4826,32 @@ public partial class EmueraContent : Control
 		}
 	}
 
+	const int MaxDisplayAtlasCacheEntries = 512;
+	static readonly Dictionary<(ulong TextureId, int X, int Y, int W, int H), AtlasTexture> displayAtlasCache = new();
+	bool deferLineMetricsRecalc;
+	bool deferredWidestLineDirty;
+	bool deferredVisualMetricsDirty;
+	ulong lastAsyncTextureFallbackPollMs;
+	const ulong AsyncTextureFallbackPollIntervalMs = 120;
+
 	static AtlasTexture CreateAtlasTextureForDisplay(ASprite sprite, Texture2D texture, int x, int y, int width, int height)
 	{
 		if (texture == null)
 			return null;
+		var key = (texture.GetInstanceId(), x, y, width, height);
+		if (displayAtlasCache.TryGetValue(key, out var cached)
+			&& cached != null
+			&& GodotObject.IsInstanceValid(cached)
+			&& cached.Atlas == texture)
+		{
+			return cached;
+		}
+		if (displayAtlasCache.Count >= MaxDisplayAtlasCacheEntries)
+			displayAtlasCache.Clear();
 		var atlas = new AtlasTexture();
 		atlas.Atlas = texture;
 		atlas.Region = new Rect2(x, y, width, height);
+		displayAtlasCache[key] = atlas;
 		return atlas;
 	}
 
@@ -5069,16 +5038,38 @@ public partial class EmueraContent : Control
 
 		GenericUtils.ClearPointingButton();
 		bool removedAny = false;
-		for (int i = 0; i < lineNos.Count; i++)
+		bool prevDefer = deferLineMetricsRecalc;
+		deferLineMetricsRecalc = true;
+		try
 		{
-			int lineNo = lineNos[i];
-			lineControls.TryGetValue(lineNo, out var control);
-			if (rememberPureImageFallback)
-				RememberPureImageFallbackLine(lineNo);
-			UnregisterLine(lineNo);
-			if (control != null && GodotObject.IsInstanceValid(control))
-				SafeQueueFree(control);
-			removedAny = true;
+			for (int i = 0; i < lineNos.Count; i++)
+			{
+				int lineNo = lineNos[i];
+				lineControls.TryGetValue(lineNo, out var control);
+				if (rememberPureImageFallback)
+					RememberPureImageFallbackLine(lineNo);
+				UnregisterLine(lineNo);
+				if (control != null && GodotObject.IsInstanceValid(control))
+					SafeQueueFree(control);
+				removedAny = true;
+			}
+		}
+		finally
+		{
+			deferLineMetricsRecalc = prevDefer;
+			if (!deferLineMetricsRecalc)
+			{
+				if (deferredWidestLineDirty)
+				{
+					deferredWidestLineDirty = false;
+					RecalculateWidestLineWidth();
+				}
+				if (deferredVisualMetricsDirty)
+				{
+					deferredVisualMetricsDirty = false;
+					RecalculateVisualLineMetrics();
+				}
+			}
 		}
 		if (removedAny)
 		{
@@ -5138,11 +5129,25 @@ public partial class EmueraContent : Control
 	void ProcessAsyncTextureRefreshes()
 	{
 		long version = SpriteManager.TextureLoadVersion;
-		if (version == observedTextureLoadVersion
-			&& asyncTexturePendingLineNos.Count == 0
-			&& !pendingHtmlIslandAsyncTextureRefresh
-			&& !pendingCbgAsyncTextureRefresh)
+		bool versionChanged = version != observedTextureLoadVersion;
+		bool hasPending = asyncTexturePendingLineNos.Count > 0
+			|| pendingHtmlIslandAsyncTextureRefresh
+			|| pendingCbgAsyncTextureRefresh;
+		if (!versionChanged && !hasPending)
 			return;
+		if (!versionChanged)
+		{
+			// Avoid 60 FPS line/CBG rebuild thrash while background decodes are still running;
+			// only re-poll gently for GraphicsImage stable-delay retries.
+			ulong nowMs = Time.GetTicksMsec();
+			if (nowMs - lastAsyncTextureFallbackPollMs < AsyncTextureFallbackPollIntervalMs)
+				return;
+			lastAsyncTextureFallbackPollMs = nowMs;
+		}
+		else
+		{
+			lastAsyncTextureFallbackPollMs = Time.GetTicksMsec();
+		}
 		observedTextureLoadVersion = version;
 
 		bool changed = false;
@@ -5470,31 +5475,7 @@ public partial class EmueraContent : Control
 				return;
 			}
 
-			if (lastButtonGeneration < 0)
-			{
-				quickButtons.BeginBatch();
-				try
-				{
-					quickButtons.Clear();
-					quickRenderedGeneration = lastButtonGeneration;
-					quickRenderedRevision = displayRevision;
-					quickRenderedSignature = "";
-					if (traceDynamicButtons)
-					{
-						GenericUtils.DynamicMapTrace("DYNAMIC_MAP.UI.BUTTONS.SKIP",
-							() => "dynamic map quick buttons skipped",
-							() => "reason=negative_generation generation=" + lastButtonGeneration
-								+ " display_revision=" + displayRevision);
-					}
-				}
-				finally
-				{
-					quickButtons.EndBatch();
-				}
-				return;
-			}
-
-			var lineGroups = CollectCurrentGenerationQuickButtonGroups();
+			var lineGroups = CollectQuickButtonGroupsForQuickPanel(out long quickTargetGen);
 
 			if (lineGroups.Count == 0)
 			{
@@ -5521,12 +5502,13 @@ public partial class EmueraContent : Control
 				return;
 			}
 
+			long submitGeneration = quickTargetGen >= 0 ? quickTargetGen : lastButtonGeneration;
 			string nextSignature = BuildQuickButtonGroupsSignature(lineGroups);
 			if (quickRenderedSignature == nextSignature)
 			{
-				bool generationChanged = quickRenderedGeneration != lastButtonGeneration;
+				bool generationChanged = quickRenderedGeneration != submitGeneration;
 				if (generationChanged)
-					quickButtons.UpdateButtonGeneration(lastButtonGeneration);
+					quickButtons.UpdateButtonGeneration(submitGeneration);
 				quickRenderedGeneration = lastButtonGeneration;
 				quickRenderedRevision = displayRevision;
 				if (traceDynamicButtons)
@@ -5577,7 +5559,7 @@ public partial class EmueraContent : Control
 				{
 					foreach (var btn in lineGroups[i].buttons)
 					{
-						quickButtons.AddButton(btn.text, btn.color, btn.code, lastButtonGeneration);
+						quickButtons.AddButton(btn.text, btn.color, btn.code, submitGeneration);
 					}
 					if (i < lineGroups.Count - 1)
 						quickButtons.ShiftLine();
@@ -6371,11 +6353,22 @@ public partial class EmueraContent : Control
 		else
 		{
 			ClearQuickAutoHiddenState();
+			quickInputGateActive = false;
+			quickInputGateGeneration = -1;
+			quickInputGateRevision = -1;
+			quickRenderedGeneration = -1;
+			quickRenderedRevision = -1;
+			quickRenderedSignature = "";
+			var console = GlobalStatic.Console;
+			if (console != null && console.LastButtonGeneration >= 0)
+				lastButtonGeneration = console.LastButtonGeneration;
 			inputpad?.HidePad();
 			scalepad?.HidePad();
 			VirtualMouse.Active?.Disable();
+			quickButtons.SetInputEnabled(true);
 			quickButtons.ShowPad();
 			SetLastButtonGeneration(lastButtonGeneration);
+			quickButtons.RefreshSizing();
 		}
 		UpdateSystemButtonVisuals();
 	}
@@ -6557,8 +6550,7 @@ public partial class EmueraContent : Control
 		SetSystemButtonActive(quickMenuButton, quickButtons != null && quickButtons.IsShow);
 		SetSystemButtonActive(autoSkipMenuButton, autoClickSkipEnabled);
 		SetSystemButtonActive(scaleMenuButton, scalepad != null && scalepad.IsShow);
-		SetSystemButtonActive(mouseMenuButton,
-			VirtualMouse.Active != null && VirtualMouse.Active.IsEnabled);
+		UpdateMenuDrawerVisuals();
 	}
 
 	// Apply active/inactive tint to one menu icon.
@@ -6572,43 +6564,12 @@ public partial class EmueraContent : Control
 	// Expand or collapse the top-right system menu.
 	void OnMenuTogglePressed()
 	{
-		menuExpanded = !menuExpanded;
-		if (menuExpandedBar != null && menuExpandedBar.GetParent() is Control panel)
-			panel.Visible = menuExpanded;
+		SetMenuExpanded(!menuExpanded);
 	}
 
-	// 系统菜单栏朝向：竖屏改竖排。
-	// 为什么：横排 11 个图标在竖屏窄宽度下会横向溢出，右侧按钮被裁切不可用；
-	// 竖排后放进右上角面板向下展开，全部按钮可见。menuRoot 是顶部锚定的 HBox，
-	// 面板变高会自然下移，位置无需另调。
 	void UpdateMenuBarOrientation()
 	{
-		if (menuExpandedBar == null || menuRoot == null || menuPanelContainer == null)
-			return;
-		bool portrait = Size.X > 0 && Size.X < Size.Y;
-		if (portrait)
-		{
-			// 竖屏：toggle 与图标纵向同列，toggle 固定在最上；面板整体收缩、靠右上。
-			// 关键是同时把根容器与面板的尺寸标志设为「收缩」，否则竖排时面板会被
-			// 拉伸到容器宽度/高度之外（实测曾出现 1362px 高溢出）。
-			menuRoot.Vertical = true;
-			menuRoot.GrowHorizontal = GrowDirection.Begin;
-			menuRoot.GrowVertical = GrowDirection.End;
-			menuExpandedBar.Vertical = true;
-			menuPanelContainer.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
-			menuPanelContainer.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-			EnsureMenuToggleFirst(true);
-			return;
-		}
-		menuRoot.Vertical = false;
-		menuRoot.GrowHorizontal = GrowDirection.Begin;
-		// GrowVertical 必须是 End（从顶部锚点向下伸展）。此前误写 Begin（向上伸展），
-		// 竖屏转横屏后整条菜单栏被顶出屏幕上方（实测 root.pos.y=-68，用户反馈「看不见」）。
-		menuRoot.GrowVertical = GrowDirection.End;
-		menuExpandedBar.Vertical = false;
-		menuPanelContainer.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-		menuPanelContainer.SizeFlagsVertical = SizeFlags.ShrinkBegin;
-		EnsureMenuToggleFirst(false);
+		UpdateMenuDrawerLayoutForOrientation();
 	}
 
 	// 竖屏把 toggle 放到子节点首位（最上）；横屏放到末位（最右）。

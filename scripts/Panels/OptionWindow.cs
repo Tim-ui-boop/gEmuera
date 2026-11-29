@@ -654,9 +654,18 @@ public partial class OptionWindow : Control
 		if (gameViewRightPaddingLabel != null)
 			gameViewRightPaddingLabel.Text = MultiLanguage.Get("OptionWindow.GameViewRightPadding", "Right Padding");
 		if (gameViewPaddingHintLabel != null)
-			gameViewPaddingHintLabel.Text = MultiLanguage.Get(
+		{
+			string paddingHint = MultiLanguage.Get(
 				"OptionWindow.GameViewPaddingHint",
 				"Mobile only: positive values add padding and negative values remove it; use when the safe-area padding on full-screen or curved-edge phones displays incorrectly.");
+			gameViewPaddingHintLabel.Text = paddingHint;
+			if (gameViewLeftPaddingSlider != null) gameViewLeftPaddingSlider.TooltipText = paddingHint;
+			if (gameViewLeftPaddingValue != null) gameViewLeftPaddingValue.TooltipText = paddingHint;
+			if (gameViewLeftPaddingLabel != null) gameViewLeftPaddingLabel.TooltipText = paddingHint;
+			if (gameViewRightPaddingSlider != null) gameViewRightPaddingSlider.TooltipText = paddingHint;
+			if (gameViewRightPaddingValue != null) gameViewRightPaddingValue.TooltipText = paddingHint;
+			if (gameViewRightPaddingLabel != null) gameViewRightPaddingLabel.TooltipText = paddingHint;
+		}
 		if (resLabel != null)
 			resLabel.Text = MultiLanguage.Get("OptionWindow.Resolution", "Resolution");
 		if (fpsLabel != null)
@@ -693,6 +702,14 @@ public partial class OptionWindow : Control
 		if (mobileLayoutHintLabel != null)
 			mobileLayoutHintLabel.Text = MultiLanguage.Get("OptionWindow.MobileLayoutPanelHint", "Shows live layout state in the top-left corner (troubleshooting only, off by default).");
 		ApplyEmueraConfigLanguageTexts();
+	}
+
+	public bool IsShow => popup != null && GodotObject.IsInstanceValid(popup) && popup.Visible;
+
+	public void HidePopup()
+	{
+		if (popup != null && GodotObject.IsInstanceValid(popup))
+			popup.Hide();
 	}
 
 	public void ShowPopup()

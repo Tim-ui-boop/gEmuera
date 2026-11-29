@@ -6,6 +6,12 @@ public partial class QuickButtons : CanvasLayer
 {
 	Control layerRoot;
 	PanelContainer panel;
+	VBoxContainer panelContentBox;
+	HBoxContainer panelHeaderBar;
+	Label panelHeaderLabel;
+	Button panelFlipButton;
+	Button panelCloseButton;
+	Label emptyStateLabel;
 	ScrollContainer scroll;
 	Control resizeHandle;
 	VBoxContainer rowsContainer;
@@ -64,15 +70,16 @@ public partial class QuickButtons : CanvasLayer
 	const string QuickFlipKey = "QuickFlip";
 	const string QuickFloatingKey = "QuickFloating";
 	const int FloatingDragBarHeight = 40;
-	const int DefaultQuickButtonFontSize = 12;
-	const int DefaultQuickButtonWidth = 90;
+	const int DefaultQuickButtonFontSize = 14;
+	const int DefaultQuickButtonWidth = 128;
 	public const int MinQuickButtonFontSize = 8;
 	public const int MaxQuickButtonFontSize = 32;
 	public const int MinQuickButtonWidth = 48;
-	public const int MaxQuickButtonWidth = 220;
-	const int QuickButtonPadding = 2;
-	const int QuickButtonSpacing = 3;
+	public const int MaxQuickButtonWidth = 240;
+	const int QuickButtonPadding = 6;
+	const int QuickButtonSpacing = 5;
 	const int ResizeHandleWidth = 28;
+	const int HeaderBarHeight = 36;
 	const int ScrollBottomTolerance = 4;
 	const float DragThreshold = 10.0f;
 	const float QuickInertiaMinVelocity = 80.0f;
@@ -316,13 +323,14 @@ public partial class QuickButtons : CanvasLayer
 		panel.ClipContents = true;
 		layerRoot.AddChild(panel);
 
-		var panelStyle = new StyleBoxFlat();
-		panelStyle.BgColor = new Color(0, 0, 0, 0);
-		panelStyle.BorderColor = new Color(0, 0, 0, 0);
-		panelStyle.ContentMarginLeft = 0;
-		panelStyle.ContentMarginRight = 0;
-		panelStyle.ContentMarginTop = 0;
-		panelStyle.ContentMarginBottom = 0;
+		var panelStyle = GEmueraTheme.SurfaceStyle(
+			GEmueraTheme.WithAlpha(GEmueraTheme.Surface, 0.93f),
+			GEmueraTheme.BorderStrong,
+			GEmueraTheme.CardRadius,
+			1,
+			10,
+			new Vector2(0, 4),
+			6, 6, 6, 6);
 		panel.AddThemeStyleboxOverride("panel", panelStyle);
 
 		resizeHandle = new Control();
@@ -369,11 +377,64 @@ public partial class QuickButtons : CanvasLayer
 		floatingDragGrip.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.7f));
 		floatingDragBar.AddChild(floatingDragGrip);
 
+		panelContentBox = new VBoxContainer();
+		panelContentBox.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+		panelContentBox.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+		panelContentBox.AddThemeConstantOverride("separation", 5);
+		panel.AddChild(panelContentBox);
+
+		panelHeaderBar = new HBoxContainer();
+		panelHeaderBar.CustomMinimumSize = new Vector2(0, HeaderBarHeight);
+		panelHeaderBar.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+		panelHeaderBar.AddThemeConstantOverride("separation", 4);
+		panelContentBox.AddChild(panelHeaderBar);
+
+		panelHeaderLabel = new Label();
+		panelHeaderLabel.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+		panelHeaderLabel.VerticalAlignment = VerticalAlignment.Center;
+		panelHeaderLabel.ClipText = true;
+		panelHeaderLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+		panelHeaderLabel.AddThemeFontSizeOverride("font_size", 13);
+		panelHeaderLabel.AddThemeColorOverride("font_color", GEmueraTheme.TextSecondary);
+		panelHeaderBar.AddChild(panelHeaderLabel);
+
+		panelFlipButton = new Button();
+		panelFlipButton.Text = "⇄";
+		panelFlipButton.FocusMode = Control.FocusModeEnum.None;
+		panelFlipButton.CustomMinimumSize = new Vector2(36, 34);
+		panelFlipButton.AddThemeFontSizeOverride("font_size", 14);
+		panelFlipButton.TooltipText = MultiLanguage.Get("OptionWindow.QuickFlip", "Flip Quick Panel");
+		GEmueraTheme.ApplySystemButton(panelFlipButton);
+		panelFlipButton.Pressed += OnQuickFlipClicked;
+		panelHeaderBar.AddChild(panelFlipButton);
+
+		panelCloseButton = new Button();
+		panelCloseButton.Text = "✕";
+		panelCloseButton.FocusMode = Control.FocusModeEnum.None;
+		panelCloseButton.CustomMinimumSize = new Vector2(36, 34);
+		panelCloseButton.AddThemeFontSizeOverride("font_size", 14);
+		panelCloseButton.TooltipText = MultiLanguage.Get("QuickButtons.Close", "Close");
+		GEmueraTheme.ApplySystemButton(panelCloseButton);
+		panelCloseButton.Pressed += () => HidePad();
+		panelHeaderBar.AddChild(panelCloseButton);
+
+		emptyStateLabel = new Label();
+		emptyStateLabel.Text = MultiLanguage.Get("QuickButtons.Empty", "No choices on screen");
+		emptyStateLabel.HorizontalAlignment = HorizontalAlignment.Center;
+		emptyStateLabel.VerticalAlignment = VerticalAlignment.Center;
+		emptyStateLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+		emptyStateLabel.CustomMinimumSize = new Vector2(180, 44);
+		emptyStateLabel.AddThemeFontSizeOverride("font_size", 13);
+		emptyStateLabel.AddThemeColorOverride("font_color", GEmueraTheme.TextDim);
+		panelContentBox.AddChild(emptyStateLabel);
+
 		scroll = new ScrollContainer();
 		ConfigureQuickScrollContainer();
+		scroll.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+		scroll.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
 		scroll.MouseFilter = Control.MouseFilterEnum.Pass;
 		scroll.GuiInput += inputEvent => OnQuickGuiInput(inputEvent, scroll);
-		panel.AddChild(scroll);
+		panelContentBox.AddChild(scroll);
 
 		rowsContainer = new VBoxContainer();
 		rowsContainer.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -385,6 +446,7 @@ public partial class QuickButtons : CanvasLayer
 
 		currentRow = AcquireRow();
 		rowsContainer.AddChild(currentRow);
+		UpdateQuickHeaderAndEmptyState();
 	}
 
 	// Enterprise UI policy for the exported APK quick-command panel:
@@ -461,15 +523,12 @@ public partial class QuickButtons : CanvasLayer
 
 		if (@event is InputEventMouseMotion mouseMotion)
 		{
-			var safeWidth = GetSafeRect().Size.X;
-			var minWidth = EffectiveButtonWidth + ResizeHandleWidth;
-			var maxWidth = Mathf.Max(minWidth, safeWidth - 40);
-			// 拉条在面板右侧（贴左布局）→ 向右拖变宽；拉条在左侧（贴右布局）→ 向左拖变宽。
-			if (AnchoredLeft)
-				userWidth = Mathf.Clamp(resizeStartWidth + (mouseMotion.GlobalPosition.X - resizeStartMouseX), minWidth, maxWidth);
-			else
-				userWidth = Mathf.Clamp(resizeStartWidth + resizeStartMouseX - mouseMotion.GlobalPosition.X, minWidth, maxWidth);
-			ApplyPanelSize();
+			ApplyResizeDragX(mouseMotion.GlobalPosition.X);
+			GetViewport().SetInputAsHandled();
+		}
+		else if (@event is InputEventScreenDrag touchDrag)
+		{
+			ApplyResizeDragX(touchDrag.Position.X);
 			GetViewport().SetInputAsHandled();
 		}
 		else if (@event is InputEventMouseButton mouseButton && mouseButton.ButtonIndex == MouseButton.Left && !mouseButton.Pressed)
@@ -477,6 +536,57 @@ public partial class QuickButtons : CanvasLayer
 			resizingWidth = false;
 			GetViewport().SetInputAsHandled();
 		}
+		else if (@event is InputEventScreenTouch touchEnd && !touchEnd.Pressed)
+		{
+			resizingWidth = false;
+			GetViewport().SetInputAsHandled();
+		}
+	}
+
+	void ApplyResizeDragX(float currentX)
+	{
+		var safeWidth = GetSafeRect().Size.X;
+		var minWidth = EffectiveButtonWidth + ResizeHandleWidth;
+		var maxWidth = Mathf.Max(minWidth, safeWidth - 40);
+		if (AnchoredLeft)
+			userWidth = Mathf.Clamp(resizeStartWidth + (currentX - resizeStartMouseX), minWidth, maxWidth);
+		else
+			userWidth = Mathf.Clamp(resizeStartWidth + resizeStartMouseX - currentX, minWidth, maxWidth);
+		ApplyPanelSize();
+	}
+
+	void OnQuickFlipClicked()
+	{
+		FlipEnabled = !FlipEnabled;
+		if (floatingOverlayMode)
+			NotifyFlipSettingChanged();
+		else
+			RefreshSizing();
+	}
+
+	void UpdateQuickHeaderAndEmptyState()
+	{
+		bool hasButtons = buttons.Count > 0;
+		if (panelHeaderLabel != null && IsControlAlive(panelHeaderLabel))
+		{
+			string title = MultiLanguage.Get("QuickButtons.Title", "Quick Choices");
+			panelHeaderLabel.Text = hasButtons ? $"{title} ({buttons.Count})" : title;
+		}
+		if (emptyStateLabel != null && IsControlAlive(emptyStateLabel))
+			emptyStateLabel.Visible = !hasButtons;
+		if (scroll != null && IsControlAlive(scroll))
+			scroll.Visible = hasButtons;
+	}
+
+	public void RefreshUiTexts()
+	{
+		if (emptyStateLabel != null && IsControlAlive(emptyStateLabel))
+			emptyStateLabel.Text = MultiLanguage.Get("QuickButtons.Empty", "No choices on screen");
+		if (panelFlipButton != null && IsControlAlive(panelFlipButton))
+			panelFlipButton.TooltipText = MultiLanguage.Get("OptionWindow.QuickFlip", "Flip Quick Panel");
+		if (panelCloseButton != null && IsControlAlive(panelCloseButton))
+			panelCloseButton.TooltipText = MultiLanguage.Get("QuickButtons.Close", "Close");
+		UpdateQuickHeaderAndEmptyState();
 	}
 
 	void OnQuickGuiInput(InputEvent @event, Control eventSource)
@@ -492,6 +602,15 @@ public partial class QuickButtons : CanvasLayer
 		{
 			resizingWidth = mouseButton.Pressed;
 			resizeStartMouseX = mouseButton.GlobalPosition.X;
+			resizeStartWidth = panel != null ? panel.Size.X : EffectiveButtonWidth;
+			GetViewport().SetInputAsHandled();
+		}
+		else if (@event is InputEventScreenTouch touch)
+		{
+			resizingWidth = touch.Pressed;
+			resizeStartMouseX = resizeHandle != null
+				? (resizeHandle.GetGlobalTransform() * touch.Position).X
+				: touch.Position.X;
 			resizeStartWidth = panel != null ? panel.Size.X : EffectiveButtonWidth;
 			GetViewport().SetInputAsHandled();
 		}
@@ -519,6 +638,7 @@ public partial class QuickButtons : CanvasLayer
 		}
 		currentRow = AcquireRow();
 		rowsContainer.AddChild(currentRow);
+		UpdateQuickHeaderAndEmptyState();
 		MarkQuickContentSizeDirty();
 		RequestPanelSizeUpdate(true);
 	}
@@ -529,6 +649,7 @@ public partial class QuickButtons : CanvasLayer
 		ConfigureButton(btn, text, color, code, generation);
 		currentRow.AddChild(btn);
 		buttons.Add(btn);
+		UpdateQuickHeaderAndEmptyState();
 		MarkQuickContentSizeDirty();
 		RequestPanelSizeUpdate(ShouldStickToBottom());
 	}
@@ -611,7 +732,7 @@ public partial class QuickButtons : CanvasLayer
 		if (label != null)
 		{
 			label.Text = (text ?? "").Trim();
-			label.AddThemeColorOverride("font_color", color);
+			label.AddThemeColorOverride("font_color", ComputeReadableQuickTextColor(color));
 			if (fontFile != null)
 				label.AddThemeFontOverride("font", fontFile);
 			label.AddThemeFontSizeOverride("font_size", EffectiveFontSize);
@@ -783,6 +904,8 @@ public partial class QuickButtons : CanvasLayer
 
 			if (released)
 			{
+				if (!IsActivePointer(isTouch, pointerIndex))
+					return false;
 				bool handled = FinishQuickButtonPointer();
 				if (handled)
 					AcceptQuickInput(acceptEvent, eventSource);
@@ -1020,30 +1143,38 @@ public partial class QuickButtons : CanvasLayer
 
 	int EffectiveButtonWidth => ConfiguredButtonWidth;
 
-	int QuickButtonHeight => EffectiveFontSize * 3 + QuickButtonPadding * 2;
+	int QuickButtonHeight => Mathf.Max(
+		OS.HasFeature("mobile") ? 44 : 34,
+		EffectiveFontSize * 2 + QuickButtonPadding * 2 + 8);
 
-	/// <summary>
-	/// Quick button bg 由文字色的反色推导（era 快键语义：保证文字可读）。
-	/// 该推导逻辑与点击/拖拽/输入完全解耦，只改变背景呈现。
-	/// </summary>
-	Color ComputeQuickButtonBg(Color textColor)
+	// Keep button text crisp and legible on dark translucent cards: if the Era script
+	// uses a very dark foreground color, gently lift it toward light gray/accent.
+	static Color ComputeReadableQuickTextColor(Color rawColor)
 	{
-		var bgSource = IsMidGray(textColor)
-			? new Color(MinorShift.Emuera.Config.BackColor.r, MinorShift.Emuera.Config.BackColor.g, MinorShift.Emuera.Config.BackColor.b, 1)
-			: textColor;
-		return new Color(1 - bgSource.R, 1 - bgSource.G, 1 - bgSource.B, 0.75f);
+		float lum = 0.2126f * rawColor.R + 0.7152f * rawColor.G + 0.0722f * rawColor.B;
+		if (lum < 0.32f)
+			return rawColor.Lerp(GEmueraTheme.TextPrimary, 0.72f);
+		return rawColor;
 	}
 
-	StyleBoxFlat CreateQuickButtonStyle(Color bgColor)
+	// Dark translucent card background with a subtle tint and left accent stripe derived
+	// from the game's choice color — replaces the old harsh inverted-RGB boxes.
+	Color ComputeQuickButtonBg(Color textColor)
+	{
+		return GEmueraTheme.WithAlpha(GEmueraTheme.SurfaceRaised, 0.95f);
+	}
+
+	StyleBoxFlat CreateQuickButtonStyle(Color bgColor, Color accentColor)
 	{
 		var style = new StyleBoxFlat();
 		style.BgColor = bgColor;
-		// 细边框增强深色现代的按钮轮廓，透明部分不遮挡游戏文字。
-		style.BorderColor = new Color(0, 0, 0, 0.22f);
-		style.SetBorderWidthAll(1);
-		style.CornerRadiusTopLeft = style.CornerRadiusTopRight = 4;
-		style.CornerRadiusBottomLeft = style.CornerRadiusBottomRight = 4;
-		style.ContentMarginLeft = QuickButtonPadding;
+		style.BorderColor = accentColor;
+		style.BorderWidthLeft = 3;
+		style.BorderWidthTop = 1;
+		style.BorderWidthRight = 1;
+		style.BorderWidthBottom = 1;
+		style.SetCornerRadiusAll(GEmueraTheme.ButtonRadius);
+		style.ContentMarginLeft = QuickButtonPadding + 3;
 		style.ContentMarginRight = QuickButtonPadding;
 		style.ContentMarginTop = QuickButtonPadding;
 		style.ContentMarginBottom = QuickButtonPadding;
@@ -1052,10 +1183,11 @@ public partial class QuickButtons : CanvasLayer
 
 	void StyleQuickButton(Panel btn, Color textColor)
 	{
-		uint key = ColorCacheKey(ComputeQuickButtonBg(textColor));
+		Color accent = ComputeReadableQuickTextColor(textColor);
+		uint key = ColorCacheKey(accent);
 		if (!quickButtonStyleCache.TryGetValue(key, out var normal))
 		{
-			normal = CreateQuickButtonStyle(ComputeQuickButtonBg(textColor));
+			normal = CreateQuickButtonStyle(ComputeQuickButtonBg(textColor), accent);
 			quickButtonStyleCache[key] = normal;
 		}
 
@@ -1069,13 +1201,13 @@ public partial class QuickButtons : CanvasLayer
 
 		if (hovering)
 		{
-			// hover 只把背景微提亮（+8% 明度），命中/value/信号不变。
 			if (TryGetColorMeta(btn, "quick_color", out var color))
 			{
-				uint key = ColorCacheKey(ComputeQuickButtonBg(color));
+				Color accent = ComputeReadableQuickTextColor(color);
+				uint key = ColorCacheKey(accent);
 				if (!quickButtonHoverStyleCache.TryGetValue(key, out var hover))
 				{
-					hover = CreateQuickButtonStyle(GEmueraTheme.Lighten(ComputeQuickButtonBg(color), 0.08f));
+					hover = CreateQuickButtonStyle(GEmueraTheme.Lighten(ComputeQuickButtonBg(color), 0.10f), accent);
 					quickButtonHoverStyleCache[key] = hover;
 				}
 				btn.AddThemeStyleboxOverride("panel", hover);
@@ -1554,11 +1686,18 @@ public partial class QuickButtons : CanvasLayer
 
 	Vector2 GetQuickContentSize()
 	{
+		const float PanelChromePaddingX = 14f;
+		const float PanelChromePaddingY = HeaderBarHeight + 20f;
+		if (buttons.Count == 0)
+			return new Vector2(Mathf.Max(EffectiveButtonWidth + PanelChromePaddingX, 210f), PanelChromePaddingY + 48f);
 		if (rowsContainer == null)
-			return Vector2.Zero;
+			return new Vector2(EffectiveButtonWidth + PanelChromePaddingX, PanelChromePaddingY + QuickButtonHeight);
 		if (quickContentSizeDirty)
 		{
-			cachedQuickContentSize = rowsContainer.GetCombinedMinimumSize();
+			var raw = rowsContainer.GetCombinedMinimumSize();
+			cachedQuickContentSize = new Vector2(
+				Mathf.Max(raw.X + PanelChromePaddingX, 210f),
+				raw.Y + PanelChromePaddingY);
 			quickContentSizeDirty = false;
 		}
 		return cachedQuickContentSize;

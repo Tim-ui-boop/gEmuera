@@ -29,7 +29,7 @@ public partial class FirstWindow
 		row.AddThemeConstantOverride("separation", 8);
 
 		var browseButton = new Button();
-		browseButton.Text = MultiLanguage.Get("FirstWindow.BrowseGame", "浏览游戏目录…");
+		browseButton.Text = MultiLanguage.Get("FirstWindow.BrowseGame", "Browse Folder...");
 		browseButton.TooltipText = MultiLanguage.Get(
 			"FirstWindow.BrowseGameTooltip",
 			"Add a game folder from any location to the list (recorded with the current tab's compat profile; advanced compatibility mode can override the launch profile)");
@@ -143,7 +143,7 @@ public partial class FirstWindow
 				break;
 			}
 		}
-		statusLabel.Text = MultiLanguage.Get("FirstWindow.ManualGameAdded", "已添加：") + Path.GetFileName(gameRoot);
+		statusLabel.Text = MultiLanguage.Get("FirstWindow.ManualGameAdded", "Added: ") + Path.GetFileName(gameRoot);
 	}
 
 	// —— 手动条目装配（随 ScanGames 重建） ——————————————————

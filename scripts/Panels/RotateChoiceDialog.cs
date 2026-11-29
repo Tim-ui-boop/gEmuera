@@ -33,11 +33,11 @@ public partial class RotateChoiceDialog : AcceptDialog
 
     public override void _Ready()
     {
-        Title = MultiLanguage.Get("RotateChoice.Title", "旋转屏幕");
+        Title = MultiLanguage.Get("RotateChoice.Title", "Rotate Screen");
         DialogText = MultiLanguage.Get("RotateChoice.Text",
-            "旋转后要固定多久？\n「仅本次」在重启游戏后恢复跟随手机。");
-        OkButtonText = MultiLanguage.Get("RotateChoice.Permanent", "永久固定");
-        AddButton(MultiLanguage.Get("RotateChoice.Session", "仅本次"), true, SessionAction);
+            "How long should this orientation stay locked?\n\"This session\" restores auto-rotate next time you start.");
+        OkButtonText = MultiLanguage.Get("RotateChoice.Permanent", "Always lock");
+        AddButton(MultiLanguage.Get("RotateChoice.Session", "This session"), true, SessionAction);
         Confirmed += () => Apply(persist: true);
         CustomAction += action =>
         {

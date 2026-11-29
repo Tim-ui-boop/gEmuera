@@ -103,17 +103,12 @@ public partial class OptionWindow
 			"Edits are written to emuera.config in the game folder; some options take effect only after restarting the game.");
 		emueraConfigBody.AddChild(emueraConfigHintLabel);
 
-		var scroll = new ScrollContainer();
-		scroll.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-		scroll.CustomMinimumSize = new Vector2(0, EmueraConfigListHeight);
-		scroll.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled;
-		GEmueraTheme.ApplyWideScrollbar(scroll.GetVScrollBar());
-		emueraConfigBody.AddChild(scroll);
-
+		// Embed rows directly inside OptionWindow's outer ScrollContainer instead of
+		// nesting a second ScrollContainer (nested scrolls fight each other on phones).
 		emueraConfigList = new VBoxContainer();
 		emueraConfigList.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		emueraConfigList.AddThemeConstantOverride("separation", EmueraConfigRowSeparation);
-		scroll.AddChild(emueraConfigList);
+		emueraConfigBody.AddChild(emueraConfigList);
 
 		emueraConfigStatusLabel = new Label();
 		emueraConfigStatusLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;

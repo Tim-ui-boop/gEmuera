@@ -258,18 +258,25 @@ public partial class FirstWindow
 			row.Toggle.Disabled = !compatPackUiEnabled;
 	}
 
-	/// <summary>当前 UI 勾选 + 手动路径合并后的启用包数量（不含存储态）。</summary>
+	/// <summary>Deduplicated count of enabled packs across checkboxes and manual paths.</summary>
 	internal int GetSelectedCompatPackCount()
 	{
-		int enabledCount = 0;
+		var seenKeys = new HashSet<string>(CompatPackLauncherConfig.GameKeyComparer);
 		foreach (CompatPackCandidateRow row in compatPackCandidateRows)
 		{
 			if (row.Toggle.ButtonPressed)
-				enabledCount++;
+				seenKeys.Add(GetCompatPackPathKey(row.PackPath));
 		}
 		if (compatPackPathsEdit != null)
-			enabledCount += CompatPackLauncherConfig.ParseSelection(compatPackPathsEdit.Text).Count;
-		return enabledCount;
+		{
+			foreach (string rawPath in CompatPackLauncherConfig.ParseSelection(compatPackPathsEdit.Text))
+			{
+				string key = GetCompatPackPathKey(rawPath);
+				if (!string.IsNullOrEmpty(key))
+					seenKeys.Add(key);
+			}
+		}
+		return seenKeys.Count;
 	}
 
 	void RefreshCompatPackHeader()
@@ -279,7 +286,7 @@ public partial class FirstWindow
 		int enabledCount = GetSelectedCompatPackCount();
 		compatPackHeaderLabel.Text = enabledCount > 0
 			? string.Format(
-				MultiLanguage.Get("FirstWindow.CompatPackSectionActive", "兼容包（已启用 {0} 项，按所选游戏保存）"),
+				MultiLanguage.Get("FirstWindow.CompatPackSectionActive", "Compatibility packs ({0} active, saved per selected game)"),
 				enabledCount)
 			: MultiLanguage.Get(
 				"FirstWindow.CompatPackSection",

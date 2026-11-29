@@ -251,7 +251,13 @@ public partial class EmueraContent : Control
 		pendingBgmPath = null;
 		if (status != ResourceLoader.ThreadLoadStatus.Loaded)
 		{
-			GenericUtils.NotifyBgmPlaybackFailed(path);
+			// On Android, ResourceLoader threaded loading often fails for external storage paths;
+			// fall back to direct byte-stream decoding before reporting failure.
+			var fallback = LoadAudioStream(path, true);
+			if (fallback != null)
+				StartBgmStream(fallback, path);
+			else
+				GenericUtils.NotifyBgmPlaybackFailed(path);
 			return;
 		}
 		Resource loaded = null;

@@ -194,6 +194,33 @@ jobs:
           ./tools/compat-pack/Build-FirstPartyPacks.ps1 -ProjectRoot .
           Get-ChildItem -Recurse compat_packs -File | Select-Object Name, Length | Format-Table -AutoSize
 
+      - name: Build optional Rust native accelerator (arm64-v8a, 16KB page aligned)
+        run: |
+          set -uo pipefail
+          NDK_DIR="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:-}}"
+          if [ -z "$NDK_DIR" ] && [ -d "${ANDROID_HOME}/ndk" ]; then
+            NDK_DIR="$(find "${ANDROID_HOME}/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          fi
+          CLANG="${NDK_DIR}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang"
+          if [ -f "native/gemuera-native/Cargo.toml" ] && [ -x "$CLANG" ] && command -v cargo >/dev/null 2>&1; then
+            echo "Building libgemuera_native.so using $CLANG"
+            rustup target add aarch64-linux-android || true
+            if CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CLANG" \
+               RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
+               cargo build --release --target aarch64-linux-android \
+                 --manifest-path native/gemuera-native/Cargo.toml \
+                 --target-dir native/target; then
+              mkdir -p export/NativeLibs/android/arm64-v8a
+              cp native/target/aarch64-linux-android/release/libgemuera_native.so \
+                 export/NativeLibs/android/arm64-v8a/libgemuera_native.so
+              ls -lh export/NativeLibs/android/arm64-v8a/libgemuera_native.so
+            else
+              echo "::warning::Optional Rust native build failed; continuing with pure C# fallback."
+            fi
+          else
+            echo "Android NDK or cargo not available; skipping optional libgemuera_native.so build."
+          fi
+
       - name: Import project and build C# solutions
         run: |
           set -euo pipefail

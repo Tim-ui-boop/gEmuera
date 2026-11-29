@@ -2,11 +2,13 @@ using Godot;
 
 public partial class Scalepad : Control
 {
+    CanvasLayer overlayLayer;
     PanelContainer panel;
     HBoxContainer hbox;
     HSlider slider;
     Label valueLabel;
     Button fitBtn;
+    Button closeBtn;
 
     // Component interface: panels advertise their own show/hide state changes so
     // host scenes can react without polling. Emitted purely additively; callers
@@ -32,10 +34,15 @@ public partial class Scalepad : Control
         SetAnchorsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
 
+        overlayLayer = new CanvasLayer();
+        overlayLayer.Layer = 95;
+        overlayLayer.Visible = false;
+        AddChild(overlayLayer);
+
         panel = new PanelContainer();
         panel.SetAnchorsPreset(LayoutPreset.TopLeft);
         panel.MouseFilter = MouseFilterEnum.Stop;
-        AddChild(panel);
+        overlayLayer.AddChild(panel);
 
         var style = GEmueraTheme.SurfaceStyle(
             GEmueraTheme.WithAlpha(GEmueraTheme.SurfaceRaised, 0.94f),
@@ -70,9 +77,9 @@ public partial class Scalepad : Control
         hbox.AddChild(fitBtn);
 
         slider = new HSlider();
-        slider.MinValue = 0.5;
+        slider.MinValue = 0.35;
         slider.MaxValue = 3.0;
-        slider.Step = 0.1;
+        slider.Step = 0.05;
         slider.Value = 1.0;
         slider.CustomMinimumSize = new Vector2(0, 44);
         slider.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -81,12 +88,20 @@ public partial class Scalepad : Control
         hbox.AddChild(slider);
 
         valueLabel = new Label();
-        valueLabel.Text = "1.0x";
-        valueLabel.CustomMinimumSize = new Vector2(54, 44);
+        valueLabel.Text = "100%";
+        valueLabel.CustomMinimumSize = new Vector2(56, 44);
         valueLabel.AddThemeFontSizeOverride("font_size", 15);
         valueLabel.VerticalAlignment = VerticalAlignment.Center;
         valueLabel.HorizontalAlignment = HorizontalAlignment.Right;
         hbox.AddChild(valueLabel);
+
+        closeBtn = new Button();
+        closeBtn.Text = "✕";
+        closeBtn.CustomMinimumSize = new Vector2(44, 44);
+        closeBtn.AddThemeFontSizeOverride("font_size", 15);
+        EmueraContent.StyleButton(closeBtn);
+        closeBtn.Pressed += HidePad;
+        hbox.AddChild(closeBtn);
 
         ApplyPanelLayout();
     }
@@ -113,7 +128,9 @@ public partial class Scalepad : Control
             Position = safeRect.Position;
             Size = viewportSize;
             var width = Mathf.Max(1, viewportSize.X - SideMargin * 2);
-            panel.Position = new Vector2(SideMargin, Mathf.Max(0, viewportSize.Y - BottomMargin - PanelHeight));
+            panel.Position = new Vector2(
+                safeRect.Position.X + SideMargin,
+                Mathf.Max(safeRect.Position.Y + 8, safeRect.Position.Y + viewportSize.Y - BottomMargin - PanelHeight));
             panel.CustomMinimumSize = new Vector2(0, PanelHeight);
             panel.Size = new Vector2(width, PanelHeight);
         }
@@ -144,7 +161,7 @@ public partial class Scalepad : Control
             scale = safeWidth / fitWidth / EmueraContent.UiScaleCompensation;
         else
             scale = 1.0f;
-        if (scale < 0.5f) scale = 0.5f;
+        if (scale < 0.35f) scale = 0.35f;
         if (scale > 3.0f) scale = 3.0f;
         SetScale(scale);
     }
@@ -164,7 +181,7 @@ public partial class Scalepad : Control
             slider.SetBlockSignals(false);
         }
         if (valueLabel != null)
-            valueLabel.Text = string.Format("{0:F1}x", scale);
+            valueLabel.Text = string.Format("{0}%", Mathf.RoundToInt(scale * 100f));
     }
 
     // Re-read cached MultiLanguage texts after a language change. Idempotent.
@@ -178,6 +195,8 @@ public partial class Scalepad : Control
     {
         ApplyPanelLayout();
         Visible = true;
+        if (overlayLayer != null)
+            overlayLayer.Visible = true;
         GetParent()?.MoveChild(this, GetParent().GetChildCount() - 1);
         EmitSignal(SignalName.PadShown);
     }
@@ -185,6 +204,8 @@ public partial class Scalepad : Control
     public void HidePad()
     {
         Visible = false;
+        if (overlayLayer != null)
+            overlayLayer.Visible = false;
         EmitSignal(SignalName.PadHidden);
     }
 
@@ -192,13 +213,14 @@ public partial class Scalepad : Control
     {
         if (hbox == null)
             return;
+        int uiFontSize = Mathf.Clamp(fontSize, 14, 16);
         foreach (var c in hbox.GetChildren())
         {
             if (c is Control ctrl)
             {
                 if (font != null)
                     ctrl.AddThemeFontOverride("font", font);
-                ctrl.AddThemeFontSizeOverride("font_size", fontSize);
+                ctrl.AddThemeFontSizeOverride("font_size", uiFontSize);
             }
         }
     }
