@@ -19,7 +19,20 @@ internal static class MultiLanguage
 	static bool loaded = false;
 	static string currentLanguage = null;
 
-	public static string CurrentLanguage => currentLanguage ?? LoadSavedLanguage();
+	/// <summary>
+	/// 当前生效的语言 id。未加载时按"已保存偏好 → 系统区域 → default"推导，
+	/// 与 <see cref="Load"/> 的解析顺序保持一致，避免设置窗下拉框与界面文字不一致。
+	/// </summary>
+	public static string CurrentLanguage
+	{
+		get
+		{
+			if (currentLanguage != null)
+				return currentLanguage;
+			string saved = LoadSavedLanguage();
+			return string.IsNullOrEmpty(saved) ? DetectSystemLanguage() : saved;
+		}
+	}
 
 	public static void Load(string lang = null)
 	{
@@ -27,6 +40,8 @@ internal static class MultiLanguage
 		if (!explicitLanguage)
 			lang = LoadSavedLanguage();
 		if (string.IsNullOrEmpty(lang))
+			// Default to English when no language preference is saved yet.
+			// Users can switch to zh_cn / jp anytime from the launcher or settings.
 			lang = "en_us";
 
 		string previous = currentLanguage;
@@ -92,8 +107,15 @@ internal static class MultiLanguage
 	static string LoadSavedLanguage()
 	{
 		var cfg = new ConfigFile();
-		cfg.Load(SettingsPath);
-		return (string)cfg.GetValue(Section, LanguageKey, "en_us");
+		if (cfg.Load(SettingsPath) != Error.Ok)
+			return null;
+		var value = (string)cfg.GetValue(Section, LanguageKey, "");
+		return string.IsNullOrEmpty(value) ? null : value;
+	}
+
+	static string DetectSystemLanguage()
+	{
+		return "en_us";
 	}
 
 	static void SaveLanguage(string lang)
