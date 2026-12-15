@@ -27,7 +27,7 @@ public partial class Scalepad : Control
 
     // Exported so the layout metrics are reusable/tunable per scene instance.
     [Export]
-    public int PanelHeight = 58;
+    public int PanelHeight = 106;
     [Export]
     public int SideMargin = 10;
     [Export]
@@ -64,7 +64,17 @@ public partial class Scalepad : Control
         hbox.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         hbox.SizeFlagsVertical = SizeFlags.ExpandFill;
         hbox.AddThemeConstantOverride("separation", 6);
-        panel.AddChild(hbox);
+        var rows = new VBoxContainer();
+        panel.AddChild(rows);
+        rows.AddChild(hbox);
+        var presets = new MenuButton { Text = MultiLanguage.Get("Scalepad.Presets", "Scale defaults…") };
+        rows.AddChild(presets);
+        var menu = presets.GetPopup();
+        menu.AddItem(MultiLanguage.Get("Scalepad.All", "Save current scale for all games"), 0);
+        menu.AddItem(MultiLanguage.Get("Scalepad.This", "Save current scale for this game"), 1);
+        menu.AddItem(MultiLanguage.Get("Scalepad.Inherit", "Reset this game to default"), 2);
+        menu.AddItem(MultiLanguage.Get("Scalepad.ResetGlobal", "Reset all-games default"), 3);
+        menu.IdPressed += id => EmueraContent.instance?.ChangeScaleDefault(id);
 
         dragGrip = OverlayGestureGrip.CreateBarDragGrip(
             widthPx: 32f,

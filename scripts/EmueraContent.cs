@@ -1000,6 +1000,12 @@ public partial class EmueraContent : Control
 		scrollContainer.MouseFilter = MouseFilterEnum.Pass;
 		scrollContainer.GuiInput += OnContentGuiInput;
 		rootContent.AddChild(scrollContainer);
+		jumpLatest = new Button { Text = MultiLanguage.Get("EmueraContent.JumpLatest", "Jump to latest"), Visible = false, ZIndex = 21 };
+		rootContent.AddChild(jumpLatest);
+		jumpLatest.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight);
+		jumpLatest.OffsetLeft = -180; jumpLatest.OffsetTop = -60;
+		jumpLatest.OffsetRight = -8; jumpLatest.OffsetBottom = -8;
+		jumpLatest.Pressed += () => { StopContentInertia(); jumpLatest.Hide(); RequestScrollToBottom(); };
 
 		inProcessLabel = new Label();
 		inProcessLabel.Text = MultiLanguage.Get("EmueraContent.InProcess", "Processing...");
@@ -1138,6 +1144,7 @@ public partial class EmueraContent : Control
 		AddChild(cbgContainer);
 
 		ApplySafeAreaLayout(true);
+		LoadScaleDefault(false);
 
 		// Keep one-time MultiLanguage texts (msgBox buttons, in-process banner,
 		// input/scalepad buttons) in sync with the selected language.
@@ -1192,6 +1199,7 @@ public partial class EmueraContent : Control
 	// 仅供已停止 legacy worker 的 Legacy 会话切换调用，释放会话级 Godot 资源而不改变普通重载语义。
 	internal void ClearForCanarySessionTransition()
 	{
+		jumpLatest?.Hide();
 		Clear();
 		ClearHtmlIsland();
 		ClearCbgSessionState();
@@ -2665,6 +2673,7 @@ public partial class EmueraContent : Control
 	void ClearCbgSessionState()
 	{
 		ReleaseCbgTexturePins();
+		cbgVisibilityDirty = true;
 		renderedCbgLayers.Clear();
 		lastCbgSourceLayers.Clear();
 		pendingCbgAsyncTextureRefresh = false;
@@ -3387,8 +3396,12 @@ public partial class EmueraContent : Control
 
 	// Schedule a deferred scroll-to-bottom. We wait across frames because Godot
 	// updates ScrollContainer range after child minimum sizes settle.
+	Button jumpLatest;
+	bool ReadingHistory => jumpLatest?.Visible == true;
+
 	void RequestScrollToBottom()
 	{
+		if (ReadingHistory) return;
 		ulong now = Time.GetTicksMsec();
 		pendingScrollInteractionSerial = contentScrollInteractionSerial;
 		pendingScrollLastMax = int.MinValue;
@@ -3436,6 +3449,7 @@ public partial class EmueraContent : Control
 
 	void RequestKeepChoicesVisible()
 	{
+		if (ReadingHistory) return;
 		if (scrollContainer == null)
 			return;
 		pendingKeepChoicesInteractionSerial = contentScrollInteractionSerial;
@@ -5326,6 +5340,7 @@ public partial class EmueraContent : Control
 		}
 
 		ReleaseCbgTexturePins();
+		cbgVisibilityDirty = true;
 		renderedCbgLayers.Clear();
 		for (int i = 0; i < entries.Count; i++)
 		{
@@ -5398,6 +5413,7 @@ public partial class EmueraContent : Control
 		int currentScrollY = GetCurrentContentScrollY();
 		if (currentScrollY == lastCbgScrollVertical)
 			return;
+		cbgVisibilityDirty = true;
 		int count = System.Math.Min(renderedCbgLayers.Count, cbgNodes.Count);
 		for (int i = 0; i < count; i++)
 		{
@@ -6611,6 +6627,36 @@ public partial class EmueraContent : Control
 			SetContentScale(scale, false, true);
 	}
 
+	const string ScaleDefaultsPath = "user://scale_defaults.cfg";
+	string ScaleGameKey => string.IsNullOrEmpty(FirstWindow.SelectedGamePath) ? null : FirstWindow.SelectedGamePath.Sha256Text();
+
+	public void ChangeScaleDefault(long action)
+	{
+		using var cfg = new ConfigFile();
+		var loaded = cfg.Load(ScaleDefaultsPath);
+		if (loaded != Error.Ok && loaded != Error.FileNotFound) return;
+		string key = action == 0 || action == 3 ? "default" : ScaleGameKey;
+		if (key == null) return;
+		if (action < 2) cfg.SetValue("scale", key, contentScale);
+		else if (cfg.HasSectionKey("scale", key)) cfg.EraseSectionKey("scale", key);
+		if (cfg.Save(ScaleDefaultsPath) == Error.Ok) LoadScaleDefault(true);
+	}
+
+	void LoadScaleDefault(bool reset)
+	{
+		using var cfg = new ConfigFile();
+		cfg.Load(ScaleDefaultsPath);
+		string key = ScaleGameKey;
+		if (key == null || !cfg.HasSectionKey("scale", key)) key = "default";
+		if (cfg.HasSectionKey("scale", key)) SetContentScale((float)(double)cfg.GetValue("scale", key));
+		else if (reset)
+		{
+			SetContentScale(1f);
+			contentScaleUserAdjusted = false;
+			ApplyMobileViewportPolicy();
+		}
+	}
+
 	public float ContentScale => contentScale;
 
 	// Internal scale setter used by fallback paths where focus preservation is
@@ -6742,11 +6788,16 @@ public partial class EmueraContent : Control
 
 	// Pause animated CBG sprites when outside the visible viewport to save mobile
 	// CPU/GPU work.
+	bool cbgVisibilityDirty = true;
+	Rect2 lastCbgViewRect;
 	void RefreshCbgAnimationPauseState()
 	{
 		if (renderedCbgLayers.Count == 0 || cbgNodes.Count == 0 || cbgContainer == null)
 			return;
 		var viewRect = cbgContainer.GetGlobalRect();
+		if (!cbgVisibilityDirty && viewRect == lastCbgViewRect) return;
+		cbgVisibilityDirty = false;
+		lastCbgViewRect = viewRect;
 		int count = System.Math.Min(renderedCbgLayers.Count, cbgNodes.Count);
 		for (int i = 0; i < count; i++)
 		{
@@ -7784,6 +7835,11 @@ public partial class EmueraContent : Control
 		scrollContainer.ScrollHorizontal = nextHorizontal;
 		scrollContainer.ScrollVertical = nextVertical;
 		RememberDesiredContentScroll(nextHorizontal, nextVertical);
+		if (nextVertical != oldVertical && jumpLatest != null)
+		{
+			jumpLatest.Visible = nextVertical < GetMaxContentVerticalScroll() - 2;
+			if (ReadingHistory) CancelPendingScrollToBottom();
+		}
 		var applied = new Vector2(nextHorizontal - oldHorizontal, nextVertical - oldVertical);
 		if (applied.LengthSquared() > 0.01f && !contentDragActive && !contentInertiaActive)
 			if (GenericUtils.IsScrollTraceActive)

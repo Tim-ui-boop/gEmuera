@@ -37,7 +37,7 @@ namespace MinorShift.Emuera.GameView
 			//parent = parentWindow;
 			if (buttons == null)
 			{
-				buttons = new ConsoleButtonString[0];
+				this.buttons = Array.Empty<ConsoleButtonString>();
 				return;
 			}
 			this.buttons = buttons;
@@ -56,7 +56,40 @@ namespace MinorShift.Emuera.GameView
 		//EmueraConsole parent;
 		ConsoleButtonString[] buttons;
 		DisplayLineAlignment align;
-		public ConsoleButtonString[] Buttons{get{return buttons;}}
+		// Persistent segment chain: snapshots keep their original lengths while the
+		// interpreter appends fragments. Flatten only when an array consumer reads it.
+		private sealed class Segment
+		{
+			internal readonly Segment Previous;
+			internal readonly ConsoleButtonString[] Items;
+			internal readonly int Length;
+			internal Segment(Segment previous, ConsoleButtonString[] items)
+			{
+				Previous = previous; Items = items; Length = checked((previous?.Length ?? 0) + items.Length);
+			}
+		}
+		private Segment segments;
+		internal ConsoleButtonString LastButton => segments != null ? segments.Items[^1] : buttons.Length > 0 ? buttons[^1] : null;
+		internal void PrependButtons(ConsoleDisplayLine prefix)
+		{
+			var prior = prefix.segments;
+			if (prior == null && prefix.buttons.Length != 0) prior = new Segment(null, prefix.buttons);
+			if (prior == null) return;
+			segments = buttons.Length == 0 ? prior : new Segment(prior, buttons);
+			buttons = null;
+		}
+		public ConsoleButtonString[] Buttons
+		{
+			get
+			{
+				var cached = System.Threading.Volatile.Read(ref buttons);
+				if (cached != null) return cached;
+				var result = new ConsoleButtonString[segments.Length];
+				for (var part = segments; part != null; part = part.Previous)
+					Array.Copy(part.Items, 0, result, part.Length - part.Items.Length, part.Items.Length);
+				return System.Threading.Interlocked.CompareExchange(ref buttons, result, null) ?? result;
+			}
+		}
 		public DisplayLineAlignment Align{get{return align;}}
 		bool aligned = false;
 		public void SetAlignment(DisplayLineAlignment align, int customWidth = -1)
@@ -65,6 +98,7 @@ namespace MinorShift.Emuera.GameView
 				return;
 			this.aligned = true;
 			this.align = align;
+			var buttons = Buttons;
 			if (buttons.Length == 0)
 				return;
 			//DisplayLineの幅
@@ -102,17 +136,10 @@ namespace MinorShift.Emuera.GameView
 
 		public void ShiftPositionX(int shiftX)
 		{
+            var buttons = Buttons;
             for(var i = 0; i < buttons.Length; ++i)
                 buttons[i].ShiftPositionX(shiftX);
 		}
-
-		public void ChangeStr(ConsoleButtonString[] newButtons)
-        {
-            buttons = null;
-            for(var i = 0; i < newButtons.Length; ++i)
-                newButtons[i].ParentLine = this;
-			buttons = newButtons;
-        }
 
 		public void Clear(Brush brush, Graphics graph, int pointY)
 		{
@@ -175,8 +202,7 @@ namespace MinorShift.Emuera.GameView
 		
 		public override string ToString()
 		{
-			if (buttons == null)
-				return "";
+			var buttons = Buttons;
 			StringBuilder builder = new StringBuilder();
 			for(var i=0; i<buttons.Length; ++i)
 				builder.Append(buttons[i].ToString());
@@ -185,8 +211,7 @@ namespace MinorShift.Emuera.GameView
 
 		public string ToLogString()
 		{
-			if (buttons == null)
-				return "";
+			var buttons = Buttons;
 			StringBuilder builder = new StringBuilder();
 			for (int i = 0; i < buttons.Length; ++i)
 				builder.Append(buttons[i]?.ToLogString());

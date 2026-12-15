@@ -111,9 +111,23 @@ public partial class FirstWindow
 		string gameRoot = dir.TrimEnd('/', '\\');
 		if (!IsEraGameDirectory(gameRoot))
 		{
-			statusLabel.Text = MultiLanguage.Get(
-				"FirstWindow.NotEraGame",
-				"The selected folder is not an era game (needs erb and csv/dat/resources subfolders):") + "\n" + gameRoot;
+			using var selected = DirAccess.Open(gameRoot);
+			string hint;
+			if (selected == null)
+				hint = MultiLanguage.Get("FirstWindow.UnreadableFolder", "Cannot read this folder. Check storage access or choose another folder.");
+			else
+			{
+				hint = HasSubDirectory(gameRoot, "erb")
+					? MultiLanguage.Get("FirstWindow.MissingData", "Scripts found, but no CSV, DAT or resources folder.")
+					: MultiLanguage.Get("FirstWindow.MissingScripts", "No ERB scripts folder here. Choose the game folder, not its ERB or CSV folder.");
+				foreach (string child in selected.GetDirectories())
+					if (IsEraGameDirectory(Path.Combine(gameRoot, child)))
+					{
+						hint = MultiLanguage.Get("FirstWindow.GameInside", "Game found one level deeper. Choose this folder:") + "\n" + Path.Combine(gameRoot, child);
+						break;
+					}
+			}
+			statusLabel.Text = hint;
 			return;
 		}
 

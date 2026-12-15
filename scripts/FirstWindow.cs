@@ -1514,10 +1514,7 @@ public partial class FirstWindow : Control
 
 	bool IsEraGameDirectory(string path)
 	{
-		if (string.IsNullOrEmpty(path))
-			return false;
-		return HasSubDirectory(path, "erb")
-			&& (HasSubDirectory(path, "csv") || HasSubDirectory(path, "dat") || HasSubDirectory(path, "resources"));
+		return IsUsableEraGameDirectory(path);
 	}
 
 	bool HasSubDirectory(string path, string name)
@@ -1879,8 +1876,18 @@ public partial class FirstWindow : Control
 		if (string.IsNullOrEmpty(path))
 			return false;
 
-		return HasEraSubDirectory(path, "erb")
-			&& (HasEraSubDirectory(path, "csv") || HasEraSubDirectory(path, "dat") || HasEraSubDirectory(path, "resources"));
+		using var dir = DirAccess.Open(path);
+		if (dir == null) return false;
+		bool scripts = false, data = false;
+		foreach (var sub in dir.GetDirectories())
+		{
+			scripts |= string.Equals(sub, "erb", StringComparison.OrdinalIgnoreCase);
+			data |= string.Equals(sub, "csv", StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(sub, "dat", StringComparison.OrdinalIgnoreCase)
+				|| string.Equals(sub, "resources", StringComparison.OrdinalIgnoreCase);
+			if (scripts && data) return true;
+		}
+		return false;
 	}
 
 	static bool HasEraSubDirectory(string path, string name)

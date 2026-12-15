@@ -68,57 +68,57 @@ namespace MinorShift.Emuera.GameView
         { ConsoleDisplayLine = cdl; }
 	}
 
-	internal class DisplayLineList : IList<ConsoleDisplayLine>
+	// Indexed deque: the print path appends at the back and evicts from the front.
+	internal sealed class DisplayLineList
 	{
-        public DisplayLineList()
-        {
-            list = new List<ConsoleDisplayLine>();
-        }
+		private ConsoleDisplayLine[] buffer = new ConsoleDisplayLine[16];
+		private int head;
+		public int Count { get; private set; }
+		public event EventHandler<ChangedEventArgs> Changed;
+		private int Slot(int offset) => (head + offset) & (buffer.Length - 1);
+		public ConsoleDisplayLine this[int index] => (uint)index < (uint)Count
+			? buffer[Slot(index)] : throw new ArgumentOutOfRangeException(nameof(index));
 
-		private readonly List<ConsoleDisplayLine> list;
-
-		public event EventHandler<ChangedEventArgs> Changed = null;
-
-        protected virtual void OnChanged(ChangedEventArgs e)
-        {
-            if(Changed != null)
-                Changed.Invoke(this, e);
-        }
-
-		public ConsoleDisplayLine this[int index]
+		private void EnsureRoom()
 		{
-			get { return list[index]; }
-			set { list[index] = value; }
+			if (Count < buffer.Length) return;
+			var next = new ConsoleDisplayLine[checked(Count * 2)];
+			CopyTo(next, 0);
+			buffer = next;
+			head = 0;
 		}
-
-		public int Count { get { return list.Count; } }
-
-		public bool IsReadOnly { get { return false; } }
-
-		public void Add(ConsoleDisplayLine item)
+		public void CopyTo(ConsoleDisplayLine[] target, int start)
 		{
-			list.Add(item);
-			OnChanged(new ChangedEventArgs(item));
+			int first = Math.Min(Count, buffer.Length - head);
+			Array.Copy(buffer, head, target, start, first);
+			Array.Copy(buffer, 0, target, start + first, Count - first);
 		}
-
-        public void Clear() { list.Clear(); }
-
-        public bool Contains(ConsoleDisplayLine item) { return list.Contains(item); }
-
-        public void CopyTo(ConsoleDisplayLine[] array, int arrayIndex) { list.CopyTo(array, arrayIndex); }
-
-        public IEnumerator<ConsoleDisplayLine> GetEnumerator() { return list.GetEnumerator(); }
-
-        public int IndexOf(ConsoleDisplayLine item) { return list.IndexOf(item); }
-
-        public void Insert(int index, ConsoleDisplayLine item) { list.Insert(index, item); }
-
-        public bool Remove(ConsoleDisplayLine item) { return list.Remove(item); }
-
-        public void RemoveAt(int index) { list.RemoveAt(index); }
-
-        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return list.GetEnumerator(); }
-    }
+		public void Add(ConsoleDisplayLine line)
+		{
+			EnsureRoom();
+			buffer[Slot(Count++)] = line;
+			Changed?.Invoke(this, new ChangedEventArgs(line));
+		}
+		public void Prepend(ConsoleDisplayLine line)
+		{
+			EnsureRoom();
+			head = Slot(-1);
+			buffer[head] = line;
+			Count++;
+		}
+		public void RemoveFirst()
+		{
+			buffer[head] = null;
+			head = Slot(1);
+			Count--;
+		}
+		public void RemoveLast() => buffer[Slot(--Count)] = null;
+		public void Clear()
+		{
+			Array.Clear(buffer, 0, buffer.Length);
+			head = Count = 0;
+		}
+	}
 
 	internal sealed partial class EmueraConsole :IDisposable
 	{

@@ -14,11 +14,12 @@ public partial class PerformanceBenchmark : Node
     {
         public string ScenarioName;
         public double TotalTimeMs;
+        public double OutputSubmissionMs;
         public double AvgFrameTimeMs;
         public double MaxFrameTimeMs;
         public int FrameCount;
         public double FPS => FrameCount / (TotalTimeMs / 1000.0);
-        public long PeakMemoryBytes;
+        public long ManagedMemoryDeltaBytes;
         public int TotalDisplayLines;
         public int TotalButtons;
 
@@ -26,10 +27,11 @@ public partial class PerformanceBenchmark : Node
         {
             return $"[{ScenarioName}] " +
                    $"Total: {TotalTimeMs:F0}ms, " +
+                   $"Output: {OutputSubmissionMs:F2}ms, " +
                    $"Avg: {AvgFrameTimeMs:F2}ms/frame, " +
                    $"Max: {MaxFrameTimeMs:F2}ms, " +
                    $"FPS: {FPS:F1}, " +
-                   $"Memory: {PeakMemoryBytes / 1024 / 1024}MB, " +
+                   $"Memory: {ManagedMemoryDeltaBytes / 1024 / 1024}MB, " +
                    $"Lines: {TotalDisplayLines}, " +
                    $"Buttons: {TotalButtons}";
         }
@@ -110,6 +112,7 @@ public partial class PerformanceBenchmark : Node
         // 模拟执行 ERB 脚本
         // 注意：这里简化为直接调用 Console API
         ExecuteTestScript(console, erbScript);
+        double submissionMs = stopwatch.Elapsed.TotalMilliseconds;
 
         // 等待渲染完成并收集帧数据
         for (int i = 0; i < 60; i++) // 采样 60 帧
@@ -133,10 +136,11 @@ public partial class PerformanceBenchmark : Node
         {
             ScenarioName = name,
             TotalTimeMs = stopwatch.Elapsed.TotalMilliseconds,
+            OutputSubmissionMs = submissionMs,
             AvgFrameTimeMs = totalFrameTime / frameCount,
             MaxFrameTimeMs = maxFrameTime,
             FrameCount = frameCount,
-            PeakMemoryBytes = endMemory - startMemory,
+            ManagedMemoryDeltaBytes = endMemory - startMemory,
             TotalDisplayLines = console?.GetDisplayLinesCount() ?? 0,
             TotalButtons = CountButtons(console)
         };
@@ -163,7 +167,7 @@ public partial class PerformanceBenchmark : Node
             }
             else if (trimmed.StartsWith("PRINTBUTTON "))
             {
-                string[] parts = trimmed.Substring(12).Split(',');
+                string[] parts = trimmed.Substring("PRINTBUTTON ".Length).Split(',');
                 if (parts.Length >= 2)
                 {
                     string text = parts[0].Trim();
@@ -281,17 +285,18 @@ public partial class PerformanceBenchmark : Node
     public void ExportResults(string filePath)
     {
         var csv = new System.Text.StringBuilder();
-        csv.AppendLine("scenario,total time (ms),avg frame time (ms),max frame time (ms),frames,FPS,memory growth (MB),text lines,buttons");
+        csv.AppendLine("scenario,total time (ms),output submission (ms),avg frame time (ms),max frame time (ms),frames,FPS,memory growth (MB),text lines,buttons");
 
         foreach (var result in results)
         {
             csv.AppendLine($"{result.ScenarioName}," +
                           $"{result.TotalTimeMs:F2}," +
+                          $"{result.OutputSubmissionMs:F2}," +
                           $"{result.AvgFrameTimeMs:F2}," +
                           $"{result.MaxFrameTimeMs:F2}," +
                           $"{result.FrameCount}," +
                           $"{result.FPS:F2}," +
-                          $"{result.PeakMemoryBytes / 1024.0 / 1024.0:F2}," +
+                          $"{result.ManagedMemoryDeltaBytes / 1024.0 / 1024.0:F2}," +
                           $"{result.TotalDisplayLines}," +
                           $"{result.TotalButtons}");
         }

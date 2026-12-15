@@ -193,16 +193,12 @@ namespace MinorShift.Emuera.GameView
 				{
 					ConsoleDisplayLine lastLine = displayLineList[displayLineList.Count - 1];
 					int mergedLineNo = lastLine.LineNo;
-					ConsoleButtonString[] lastButtons = lastLine.Buttons ?? new ConsoleButtonString[0];
-					ConsoleButtonString[] currentButtons = line.Buttons ?? new ConsoleButtonString[0];
-					if (lastButtons.Length > 0 && currentButtons.Length > 0)
-					{
-						ConsoleButtonString lastButton = lastButtons[lastButtons.Length - 1];
+					var lastButton = lastLine.LastButton;
+					if (lastButton != null && line.LastButton != null)
 						line.ShiftPositionX(lastButton.PointX + lastButton.Width);
-					}
 					deleteLine(1);
 					line.LineNo = mergedLineNo;
-					line.ChangeStr(mergeDisplayLineButtons(lastButtons, currentButtons));
+					line.PrependButtons(lastLine);
 				}
 				displayLineList.Add(line);
 				lineNo++;
@@ -218,22 +214,9 @@ namespace MinorShift.Emuera.GameView
 					logicalLineCount = 0;
 				}
 				if (displayLineList.Count > Config.MaxLog)
-					displayLineList.RemoveAt(0);
+					displayLineList.RemoveFirst();
 			}
 		}
-
-		private static ConsoleButtonString[] mergeDisplayLineButtons(ConsoleButtonString[] first, ConsoleButtonString[] second)
-		{
-			int firstLength = first == null ? 0 : first.Length;
-			int secondLength = second == null ? 0 : second.Length;
-			ConsoleButtonString[] merged = new ConsoleButtonString[firstLength + secondLength];
-			if (firstLength > 0)
-				Array.Copy(first, 0, merged, 0, firstLength);
-			if (secondLength > 0)
-				Array.Copy(second, 0, merged, firstLength, secondLength);
-			return merged;
-		}
-
 
 		public void deleteLine(int argNum)
 		{
@@ -246,7 +229,7 @@ namespace MinorShift.Emuera.GameView
 					if (displayLineList.Count == 0)
 						break;
 					ConsoleDisplayLine line = displayLineList[displayLineList.Count - 1];
-					displayLineList.RemoveAt(displayLineList.Count - 1);
+					displayLineList.RemoveLast();
 					lineNo--;
 					if (line.IsLogicalLine)
 					{
@@ -259,7 +242,7 @@ namespace MinorShift.Emuera.GameView
 					if (displayLineList.Count == Config.MaxLog - 2 && lineNo > displayLineList.Count)
 					{
 						ConsoleDisplayLine dummyline = BufferToSingleLine(true, false);
-						displayLineList.Insert(0, dummyline);
+						displayLineList.Prepend(dummyline);
 					}
 				}
 				// 参考侧下溢补偿：列表已空但未删够时，把差值从逻辑行数中扣除（LINECOUNT 语义）
@@ -273,7 +256,7 @@ namespace MinorShift.Emuera.GameView
 				lastDrawnLineNo = -1;
 				// 参考侧 MaxLog 超额补偿：CLEARLINE 会补充新行使列表超 MaxLog，此时只移除最旧一行
 				if (displayLineList.Count == Config.MaxLog)
-					displayLineList.RemoveAt(0);
+					displayLineList.RemoveFirst();
 			}
 			if (delNum > 0)
 				MarkDisplayRewriteInProgress();
