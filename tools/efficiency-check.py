@@ -105,8 +105,7 @@ private static List<KeyValuePair<string, string>> baselineFiles(string dir, stri
  Require(!LibraryMatch("Era", "/JP/TW", "", true, false),"exclude unmarked");
  Require(LibraryMatch("Era", "/JP/TW", "tw", true, true),"favorite path search");
  Require(!LibraryMatch("Era", "/JP/TW", "other", true, true),"combine filters");
- Console.WriteLine("PASS library and favorites search");
- var c=new Check(); c.Tick(1.49);Require(!OS.LowProcessorUsageMode,"early");c.Tick(.02);Require(OS.LowProcessorUsageMode,"idle");
+  var c=new Check(); c.Tick(1.49);Require(!OS.LowProcessorUsageMode,"early");c.Tick(.02);Require(OS.LowProcessorUsageMode,"idle");
  c._Input(new InputEvent());Require(!OS.LowProcessorUsageMode,"touch");c.Tick(1);Require(!OS.LowProcessorUsageMode,"reset");
  foreach(var work in new Action[]{()=>c.Tick(.1,true),()=>c.Tick(.1,gpu:1),()=>c.Tick(.1,text:1),()=>{c.HasPendingUIWork=true;c.Tick(.1);c.HasPendingUIWork=false;},()=>{c.IsWaitingInputSomething=false;c.Tick(.1);c.IsWaitingInputSomething=true;}}){c.Tick(1.5);Require(OS.LowProcessorUsageMode,"rearm");work();Require(!OS.LowProcessorUsageMode,"busy");}
  foreach(var (x,y,visible) in new[]{(-11,5,false),(-10,5,false),(100,5,false),(5,100,false),(5,-10,false),(-9,5,true),(99,99,true),(5,5,true)}){
