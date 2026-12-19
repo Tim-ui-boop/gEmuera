@@ -30,6 +30,7 @@ namespace gEmuera.LegacyRunner
     internal sealed class LegacyInputReplayDriver
     {
         readonly LegacyRunnerConfig _config;
+        long _readerWaitStart = -1;
         int _nextInputIndex;
         bool _awaitingAdvance;
         bool _observedNotWaiting;
@@ -105,6 +106,19 @@ namespace gEmuera.LegacyRunner
                     + ":actual=" + console.NewButtonGeneration);
             }
 
+            // A VM wait may precede the corresponding Godot button render.
+            if (!string.IsNullOrEmpty(input.ReaderBinding))
+            {
+                if (_readerWaitStart < 0) _readerWaitStart = elapsedMs;
+                if (global::EmueraContent.instance?.ReaderReady(input.ReaderBinding, input.Value) != true)
+                {
+                    if (elapsedMs - _readerWaitStart < input.WaitTimeoutMs) return default;
+                    Godot.GD.Print("Reader unavailable: " + input.ReaderBinding + " generation=" + console.NewButtonGeneration);
+                    return new LegacyReplayTick(LegacyReplayTickKind.Failed,index,input,"reader_not_ready");
+                }
+                Godot.GD.Print("Reader ready after ms=" + (elapsedMs - _readerWaitStart));
+                _readerWaitStart = -1;
+            }
             _nextInputIndex++;
             _awaitingAdvance = true;
             _observedNotWaiting = false;

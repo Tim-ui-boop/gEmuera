@@ -6547,6 +6547,11 @@ public partial class EmueraContent : Control
 		SubmitQuickButtonInput(now.code,now.generation);
 		return true;
 	}
+	internal bool ReaderReady(string binding, string expected)
+	{
+		var preview = ReadShortcut(binding);
+		return !string.IsNullOrEmpty(preview.text) && preview.code == expected;
+	}
 	internal bool ReplayReaderChoice(string binding,string expected)
 	{
 		var preview = ReadShortcut(binding);
