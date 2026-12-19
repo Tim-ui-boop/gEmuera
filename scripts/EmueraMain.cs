@@ -175,7 +175,7 @@ public partial class EmueraMain : Node
 		catch (Exception error)
 		{
 			GenericUtils.Error($"LEGACY_COMPATIBILITY_PLAN_STARTUP_FAILED {error}");
-			ShowStartupFailure("Unable to resolve compatibility profile.");
+			ShowStartupFailure(MultiLanguage.Get("Startup.ProfileError", "Check the compatibility profile."));
 			return;
 		}
 
@@ -225,10 +225,11 @@ public partial class EmueraMain : Node
 		UpdateStartupStatus(MultiLanguage.Get("Startup.Start", "Starting game..."));
 		if (!await StartLegacySessionAsync())
 		{
-			ShowStartupFailure("Unable to start game.");
+			ShowStartupFailure(MultiLanguage.Get("Startup.GameError", "Check the game folder and logs."));
 			return;
 		}
 		working = true;
+		if (m0RunnerSessionLaunchRegistry == null) FirstWindow.RecordRecent(FirstWindow.SelectedGamePath);
 		EmueraContent.instance?.ApplyMobileViewportPolicy();
 
 		await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

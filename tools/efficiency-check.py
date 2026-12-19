@@ -99,8 +99,11 @@ private static List<KeyValuePair<string, string>> baselineFiles(string dir, stri
     Console.WriteLine("PASS identical discovery order and lower median allocations");
  }
 
-''' + section('FirstWindow.ModernLayout','static bool LibraryMatch(', 'void OnGameSearchTextChanged') + '''
+''' + section('FirstWindow.ModernLayout','static void PromoteRecent(', 'void OnGameSearchTextChanged') + '''
  static void Main(){
+ var history=new List<string>();for(int n=0;n<16;n++) PromoteRecent(history,n.ToString());PromoteRecent(history,"7");
+ Require(history.Count==12 && history[0]=="7" && history[1]=="15" && history.Distinct().Count()==12 && !history.Contains("3"),"recent");
+ Console.WriteLine("PASS recent order, capacity and deduplication");
  Require(LibraryMatch("Era", "/JP/TW", "era", false, false),"title search");
  Require(!LibraryMatch("Era", "/JP/TW", "", true, false),"exclude unmarked");
  Require(LibraryMatch("Era", "/JP/TW", "tw", true, true),"favorite path search");

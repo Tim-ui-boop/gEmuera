@@ -26,7 +26,25 @@ public partial class FirstWindow
 	OptionButton headerUiScaleOption;
 	Button headerRotateButton;
 	Label gamesCountLabel;
-	Button allGames, favoritesOnly, markFavorite;
+	Button allGames, favoritesOnly, markFavorite, recentTab;
+	const string HistoryFile = "user://library-recent.cfg";
+	readonly List<string> recentRoots = ReadRecent();
+	static List<string> ReadRecent()
+	{
+		using var cfg = new ConfigFile();
+		if (cfg.Load(HistoryFile) == Error.Ok && cfg.HasSectionKey("library", "recent"))
+			return new List<string>(cfg.GetValue("library", "recent").AsStringArray());
+		return new List<string>();
+	}
+	internal static void RecordRecent(string path)
+	{
+		if (string.IsNullOrWhiteSpace(path)) return;
+		var roots = ReadRecent();
+		PromoteRecent(roots, path);
+		using var cfg = new ConfigFile();
+		cfg.SetValue("library", "recent", roots.ToArray());
+		if (cfg.Save(HistoryFile) != Error.Ok) GD.PushWarning("Could not save launch history");
+	}
 	const string FavoriteFile = "user://library-stars.cfg";
 	readonly HashSet<string> stars = new(StringComparer.Ordinal);
 
@@ -132,7 +150,8 @@ public partial class FirstWindow
 		var group = new ButtonGroup();
 		allGames = new Button { Text = MultiLanguage.Get("FirstWindow.AllGames", "All games"), ToggleMode = true, ButtonGroup = group, ButtonPressed = true };
 		favoritesOnly = new Button { Text = MultiLanguage.Get("FirstWindow.Favorites", "Favorites"), ToggleMode = true, ButtonGroup = group };
-		foreach (var tab in new[] { allGames, favoritesOnly })
+		recentTab = new Button { Text = MultiLanguage.Get("Library.Recent", "Recent"), ToggleMode = true, ButtonGroup = group };
+		foreach (var tab in new[] { allGames, recentTab, favoritesOnly })
 		{
 			tab.CustomMinimumSize = new Vector2(0, 48);
 			tab.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -356,6 +375,13 @@ public partial class FirstWindow
 			gamesListPane.SizeFlagsStretchRatio = isPortrait ? 1.0f : 1.45f;
 	}
 
+	static void PromoteRecent(List<string> roots, string path)
+	{
+		roots.RemoveAll(x => x == path);
+		roots.Insert(0, path);
+		if (roots.Count > 12) roots.RemoveRange(12, roots.Count - 12);
+	}
+
 	static bool LibraryMatch(string title, string path, string query, bool onlyStars, bool starred)
 	{
 		return (!onlyStars || starred) && (title.Contains(query, StringComparison.OrdinalIgnoreCase)
@@ -378,12 +404,14 @@ public partial class FirstWindow
 		var filtered = new List<LauncherGameEntry>();
 		foreach (var entry in allScannedGameEntries)
 		{
+			if (recentTab.ButtonPressed && !recentRoots.Contains(entry.GameRoot)) continue;
 			if (LibraryMatch(entry.DisplayName, entry.GameRoot, filter, favoritesOnly.ButtonPressed, stars.Contains(entry.GameRoot)))
 			{
 				filtered.Add(entry);
 			}
 		}
 
+		if (recentTab.ButtonPressed) filtered.Sort((a,b) => recentRoots.IndexOf(a.GameRoot).CompareTo(recentRoots.IndexOf(b.GameRoot)));
 		var duplicateDisplayNames = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 		foreach (LauncherGameEntry entry in filtered)
 		{
@@ -414,9 +442,9 @@ public partial class FirstWindow
 				: "";
 		}
 
-		if (gameList.ItemCount == 0 && allScannedGameEntries.Count > 0 && (favoritesOnly.ButtonPressed || filter.Length > 0))
+		if (gameList.ItemCount == 0 && allScannedGameEntries.Count > 0 && (recentTab.ButtonPressed || favoritesOnly.ButtonPressed || filter.Length > 0))
 		{
-			gameList.AddItem(filter.Length == 0 ? MultiLanguage.Get("FirstWindow.EmptyStars", "No favorites yet") : MultiLanguage.Get("FirstWindow.NoSearchMatch", "No matching games"));
+			gameList.AddItem(recentTab.ButtonPressed && filter.Length == 0 ? MultiLanguage.Get("Library.NoRecent", "No recent games") : filter.Length == 0 ? MultiLanguage.Get("FirstWindow.EmptyStars", "No favorites yet") : MultiLanguage.Get("FirstWindow.NoSearchMatch", "No matching games"));
 			gameList.SetItemDisabled(0, true);
 		}
 		else if (gameList.ItemCount > 0 && gameList.GetSelectedItems().Length == 0)
@@ -454,6 +482,7 @@ public partial class FirstWindow
 		if (headerRotateButton != null && GodotObject.IsInstanceValid(headerRotateButton))
 			headerRotateButton.Text = MultiLanguage.Get("FirstWindow.Rotate", "Rotate");
 		SyncHeaderLanguageSelection(headerLanguageOption);
+		if (recentTab != null) recentTab.Text = MultiLanguage.Get("Library.Recent", "Recent");
 		if (allGames != null) allGames.Text = MultiLanguage.Get("FirstWindow.AllGames", "All games");
 		if (favoritesOnly != null) favoritesOnly.Text = MultiLanguage.Get("FirstWindow.Favorites", "Favorites");
 

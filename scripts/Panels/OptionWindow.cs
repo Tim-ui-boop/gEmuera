@@ -243,6 +243,8 @@ public partial class OptionWindow : Control
 		scroll.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 		scroll.SizeFlagsVertical = SizeFlags.ExpandFill;
 		scroll.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled;
+		var sectionPicker = new OptionButton { CustomMinimumSize = new Vector2(0, 44), FitToLongestItem = false };
+		rootVBox.AddChild(sectionPicker);
 		rootVBox.AddChild(scroll);
 
 		var content = new VBoxContainer();
@@ -628,6 +630,22 @@ public partial class OptionWindow : Control
 		// 高级调试区：emuera.config 查看/编辑（默认折叠、内容懒构建；
 		// 实现见 OptionWindow.EmueraConfig.cs，放在 System 组之后、Close 之前）。
 		BuildEmueraConfigSection(content);
+		Label[] headings = { displayGroupTitle, mobileLayoutGroupTitle, quickGroupTitle, inputGroupTitle, systemGroupTitle };
+		void RefreshSections()
+		{
+			sectionPicker.Clear();
+			sectionPicker.AddItem(MultiLanguage.Get("Settings.Jump", "Jump to section…"));
+			foreach (var heading in headings) sectionPicker.AddItem(heading.Text);
+			sectionPicker.Select(0);
+		}
+		sectionPicker.GetPopup().AboutToPopup += RefreshSections;
+		sectionPicker.ItemSelected += index =>
+		{
+			if (index > 0) scroll.EnsureControlVisible(headings[(int)index - 1]);
+			sectionPicker.Select(0);
+		};
+		sectionPicker.VisibilityChanged += RefreshSections;
+		Callable.From(RefreshSections).CallDeferred();
 
 		// Close button: pinned footer outside the scroll area.
 		closeBtn = new Button();
