@@ -33,6 +33,69 @@ class Check:Host {
  void ReleaseCanvasImageOverlays(int n){images.Add(n);canvasImageOverlayNodes.Remove(n);}
  void ReleaseCanvasDivOverlays(int n){divs.Add(n);canvasDivOverlayNodes.Remove(n);}
  static void Require(bool ok,string label){if(!ok)throw new Exception(label);}
+ // Frozen pre-optimization traversal from dd96c77, renamed for side-by-side checks.
+private static List<KeyValuePair<string, string>> baselineFiles(string dir, string rootdir, string pattern, bool toponly, bool sort)
+		{
+			StringComparison strComp = StringComparison.OrdinalIgnoreCase;
+			List<KeyValuePair<string, string>> retList = new List<KeyValuePair<string, string>>();
+			string RelativePath;//相対ディレクトリ名
+			if (string.Equals(dir, rootdir, strComp))//現在のパスが検索ルートパスに等しい
+				RelativePath = "";
+			else
+			{
+				if (!dir.StartsWith(rootdir, strComp))
+					RelativePath = dir;
+				else
+					RelativePath = dir.Substring(rootdir.Length);//前方が検索ルートパスと一致するならその部分を切り取る
+				if (!RelativePath.EndsWith("\\\\") && !RelativePath.EndsWith("/"))
+					RelativePath += "/";//末尾が\\又は/で終わるように。後でFile名を直接加算できるようにしておく
+			}
+			//filepathsは完全パスである
+			//参考顺序（v24/snake 同款）：当前目录文件（排序）在前，子目录（排序，递归）在后
+			var filepaths = uEmuera.Utils.GetFilePaths(dir, pattern, SearchOption.TopDirectoryOnly);
+			if (sort)
+				filepaths.Sort(ignoreCaseComparer);
+			for (int i = 0; i < filepaths.Count; i++)
+				if (Path.GetExtension(filepaths[i]).Length <= 4)//".erb"や".csv"であること。放置すると".erb*"等を拾う。
+					retList.Add(new KeyValuePair<string, string>(RelativePath + Path.GetFileName(filepaths[i]), filepaths[i]));
+			if (!toponly)
+			{//サブフォルダ内の検索
+				var dirList = uEmuera.Utils.GetDirectoryPaths(dir);
+				if (dirList.Count > 0)
+				{
+					if (sort)
+						dirList.Sort(ignoreCaseComparer);
+					for (int i = 0; i < dirList.Count; i++)
+						retList.AddRange(baselineFiles(dirList[i], rootdir, pattern, toponly, sort));
+				}
+			}
+			return retList;
+		}
+ static void Benchmark(string root){
+    for(int d=0;d<64;d++){
+        string dir=Directory.CreateDirectory(root+$"group{d/8}/scripts/part{d}/").FullName;
+        for(int f=0;f<64;f++)File.WriteAllText(Path.Combine(dir,$"s{f}.erb"),"");
+    }
+    var expected=baselineFiles(root,root,"*.erb",false,true);
+    Require(expected.Count==4100,"fixture");
+    long Measure(bool optimized){
+        long start=GC.GetAllocatedBytesForCurrentThread();
+        var files=optimized ? getFiles(root,root,"*.erb",false,true) : baselineFiles(root,root,"*.erb",false,true);
+        long bytes=GC.GetAllocatedBytesForCurrentThread()-start;
+        Require(expected.SequenceEqual(files),"benchmark file order");
+        return bytes;
+    }
+    Measure(true);Measure(false);
+    long[] before=new long[9],after=new long[9];
+    for(int i=0;i<9;i++){
+        if(i%2==0){before[i]=Measure(false);after[i]=Measure(true);}
+        else{after[i]=Measure(true);before[i]=Measure(false);}
+    }
+    Array.Sort(before);Array.Sort(after);
+    Console.WriteLine($"4100 files, median allocated bytes: {before[4]} -> {after[4]}");
+    Require(after[4]<before[4],"allocation regression");
+    Console.WriteLine("PASS identical discovery order and lower median allocations");
+ }
  static void Main(){
  var c=new Check(); c.Tick(1.49);Require(!OS.LowProcessorUsageMode,"early");c.Tick(.02);Require(OS.LowProcessorUsageMode,"idle");
  c._Input(new InputEvent());Require(!OS.LowProcessorUsageMode,"touch");c.Tick(1);Require(!OS.LowProcessorUsageMode,"reset");
@@ -45,6 +108,7 @@ class Check:Host {
  void Order(bool top,bool sort,string expected){var list=getFiles(root,root,"*.erb*",top,sort);Require(string.Join(",",list.Select(x=>x.Key))==expected && list.All(x=>x.Value==root+x.Key),"order");}
  Order(false,true,"A.erb,z.erb,A/d.erb,A/#nested/n.erb,b/z.erb");Order(false,false,"z.erb,A.erb,b/z.erb,A/d.erb,A/#nested/n.erb");Order(true,true,"A.erb,z.erb");
  Console.WriteLine("PASS recursive sorted, unsorted, top only, extension filter and full paths");
+ Benchmark(root);
  }finally{Directory.Delete(root,true);}
  for(int mask=0;mask<4096;mask++){
  var t=new Check();var expected=new HashSet<int>();
