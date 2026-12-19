@@ -3,6 +3,7 @@ using GEmuera.Core.Compatibility;
 using GEmuera.Core.Compatibility.Packs;
 using gEmuera.Diagnostics;
 using gEmuera.GodotHost;
+using System;
 using System.Collections.Generic;
 using System.IO;
 

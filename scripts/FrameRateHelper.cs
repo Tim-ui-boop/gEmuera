@@ -1,4 +1,5 @@
 using Godot;
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 
@@ -14,6 +15,17 @@ public static class FrameRateHelper
     {
         Engine.MaxFps = CurrentFrameRate;
         ApplyConfigFps();
+    }
+
+    public static void ApplyAdaptive(bool isIdle, bool hasPendingUiWork, bool hasAnimatedContent)
+    {
+        if (isIdle && !hasPendingUiWork && !hasAnimatedContent)
+        {
+            Engine.MaxFps = Math.Min(CurrentFrameRate, 15);
+            return;
+        }
+
+        Engine.MaxFps = CurrentFrameRate;
     }
 
     public static void ApplyConfigFps()

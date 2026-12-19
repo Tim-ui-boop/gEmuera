@@ -77,6 +77,7 @@ public partial class EmueraMain : Node
 	}
 
 	bool startupStarted = false;
+	int idleFrameCount = 0;
 	Control startupOverlay;
 	Label startupStatusLabel;
 
@@ -244,6 +245,16 @@ public partial class EmueraMain : Node
 			return;
 		}
 
+		var console = GlobalStatic.Console;
+		var content = EmueraContent.instance;
+		bool hasPendingUiWork = GenericUtils.HasPendingUIWork;
+		bool waitingForInput = console != null && console.IsWaitingInputSomething;
+		if (waitingForInput && !hasPendingUiWork)
+			idleFrameCount = Math.Min(idleFrameCount + 1, 30);
+		else
+			idleFrameCount = 0;
+		FrameRateHelper.ApplyAdaptive(idleFrameCount >= 2, hasPendingUiWork, false);
+
 		if (GlobalStatic.MainWindow != null)
 			GlobalStatic.MainWindow.Update();
 
@@ -254,8 +265,6 @@ public partial class EmueraMain : Node
 		if (MinorShift._Library.WinInput.ConsumeKeyRefreshRequest())
 			MinorShift._Library.WinInput.UpdateKeyState();
 
-		var console = GlobalStatic.Console;
-		var content = EmueraContent.instance;
 		if (console != null && content != null)
 		{
 			bool needsInput = console.IsWaitingInputSomething;
