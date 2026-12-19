@@ -184,14 +184,14 @@ public partial class EmueraMain : Node
 		if (!IsInsideTree())
 			return;
 
-		UpdateStartupStatus("Loading config...");
+		UpdateStartupStatus(MultiLanguage.Get("Startup.Settings", "Loading config..."));
 		LoadConfigMaps();
 
 		await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 		if (!IsInsideTree())
 			return;
 
-		UpdateStartupStatus("Creating interface...");
+		UpdateStartupStatus(MultiLanguage.Get("Startup.Interface", "Creating interface..."));
 
 		// Sprite debug viewer — press F3 to toggle
 		if (enable_sprite_debug_viewer && OS.GetName() != "Android")
@@ -222,7 +222,7 @@ public partial class EmueraMain : Node
 		if (!IsInsideTree())
 			return;
 
-		UpdateStartupStatus("Starting game...");
+		UpdateStartupStatus(MultiLanguage.Get("Startup.Start", "Starting game..."));
 		if (!await StartLegacySessionAsync())
 		{
 			ShowStartupFailure("Unable to start game.");
@@ -570,12 +570,16 @@ public partial class EmueraMain : Node
 		stack.Alignment = BoxContainer.AlignmentMode.Center;
 		center.AddChild(stack);
 
+		var brand = new Label { Text = "gEmuera", HorizontalAlignment = HorizontalAlignment.Center };
+		brand.AddThemeFontSizeOverride("font_size", 28);
+		brand.AddThemeColorOverride("font_color", GEmueraTheme.Accent);
+		stack.AddChild(brand);
 		startupStatusLabel = new Label();
 		startupStatusLabel.HorizontalAlignment = HorizontalAlignment.Center;
 		startupStatusLabel.VerticalAlignment = VerticalAlignment.Center;
 		startupStatusLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		startupStatusLabel.CustomMinimumSize = new Vector2(280, 0);
-		startupStatusLabel.Text = "Loading game...";
+		startupStatusLabel.Text = MultiLanguage.Get("Startup.Open", "Loading game...");
 		startupStatusLabel.AddThemeFontSizeOverride("font_size", 18);
 		startupStatusLabel.AddThemeColorOverride("font_color", GEmueraTheme.TextPrimary);
 		stack.AddChild(startupStatusLabel);

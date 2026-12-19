@@ -122,15 +122,15 @@ public static class GEmueraTheme
 		}
 
 	// ---- Colors (dark modern) ----
-	public static readonly Color Background = new Color("#14161D");
-	public static readonly Color Surface = new Color("#1E222B");
-	public static readonly Color SurfaceRaised = new Color("#232833");
-	public static readonly Color Border = new Color("#2A2F3A");
-	public static readonly Color BorderStrong = new Color("#343A48");
-	public static readonly Color TextPrimary = new Color("#E8EAF0");
-	public static readonly Color TextSecondary = new Color("#9AA0AE");
-	public static readonly Color TextDim = new Color("#6B7280");
-	public static readonly Color Accent = new Color("#6C8CFF");
+	public static readonly Color Background = new Color("#10141E");
+	public static readonly Color Surface = new Color("#192133");
+	public static readonly Color SurfaceRaised = new Color("#222D44");
+	public static readonly Color Border = new Color("#35415A");
+	public static readonly Color BorderStrong = new Color("#516282");
+	public static readonly Color TextPrimary = new Color("#EDF0FA");
+	public static readonly Color TextSecondary = new Color("#BFC9DE");
+	public static readonly Color TextDim = new Color("#A2B0CB");
+	public static readonly Color Accent = new Color("#87A5FF");
 	public static readonly Color AccentAlt = new Color("#9B6CFF");
 	public static readonly Color Success = new Color("#4ADE80");
 	public static readonly Color Danger = new Color("#F87171");
@@ -152,7 +152,7 @@ public static class GEmueraTheme
 	public static Color Lighten(Color color, float amount = 0.08f) => color.Lightened(amount);
 	public static Color Darken(Color color, float amount = 0.08f) => color.Darkened(amount);
 	public static Color WithAlpha(Color color, float alpha) => new Color(color.R, color.G, color.B, alpha);
-	/// <summary>蓝紫渐变插值：t=0 时 #6C8CFF，t=1 时 #9B6CFF。</summary>
+	/// <summary>蓝紫渐变插值：t=0 时 #87A5FF，t=1 时 #9B6CFF。</summary>
 	public static Color AccentGradient(float t) => Accent.Lerp(AccentAlt, Mathf.Clamp(t, 0f, 1f));
 
 	/// <summary>

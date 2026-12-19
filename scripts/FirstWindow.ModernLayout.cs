@@ -136,6 +136,8 @@ public partial class FirstWindow
 		{
 			tab.CustomMinimumSize = new Vector2(0, 48);
 			tab.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+			tab.AddThemeStyleboxOverride("pressed", GEmueraTheme.SurfaceStyle(GEmueraTheme.SurfaceRaised, GEmueraTheme.Accent, 10, 2, 0, null, 6, 6, 4, 4));
+			tab.AddThemeColorOverride("font_pressed_color", GEmueraTheme.Accent);
 			tab.Pressed += () => OnGameSearchTextChanged(gameSearchEdit.Text);
 			filters.AddChild(tab);
 		}
@@ -315,7 +317,7 @@ public partial class FirstWindow
 		if (viewport == null || !IsInsideTree())
 			return;
 		Vector2 viewSize = viewport.GetVisibleRect().Size;
-		bool isPortrait = viewSize.Y > viewSize.X * 1.05f;
+		bool isPortrait = viewSize.X < 680 || viewSize.Y > viewSize.X * 1.05f;
 		if (launcherPortraitInitialized && isPortrait == lastLauncherPortraitMode)
 			return;
 		launcherPortraitInitialized = true;
@@ -337,7 +339,10 @@ public partial class FirstWindow
 		foreach (var btn in tabButtons)
 		{
 			if (btn == null) continue;
-			btn.CustomMinimumSize = isPortrait ? new Vector2(64, 44) : new Vector2(120, 50);
+			btn.CustomMinimumSize = isPortrait ? new Vector2(52, 48) : new Vector2(136, 52);
+			btn.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+			btn.ClipText = isPortrait;
+			btn.AddThemeFontSizeOverride("font_size", isPortrait ? 14 : 16);
 		}
 
 		if (gamesSplitBox != null)
