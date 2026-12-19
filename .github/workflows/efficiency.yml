@@ -1,0 +1,17 @@
+name: Efficiency regression tests
+on:
+  push:
+    branches: [ai/android-efficiency]
+  pull_request:
+    branches: [dev]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: python3 tools/efficiency-check.py
