@@ -15,3 +15,16 @@ jobs:
         with:
           dotnet-version: '8.0.x'
       - run: python3 tools/efficiency-check.py
+      - name: Validate bundled localization keys
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          files = [Path(f'assets/lang/{name}.txt') for name in ('default', 'en_us', 'jp', 'zh_cn')]
+          required = {'FirstWindow.AllGames', 'FirstWindow.Favorites', 'FirstWindow.Star', 'FirstWindow.Unstar', 'FirstWindow.EmptyStars', 'FirstWindow.StarError'}
+          for path in files:
+              lines = [line for line in path.read_text(encoding='utf-8-sig').splitlines() if '=' in line and not line.lstrip().startswith(';')]
+              keys = [line.split('=', 1)[0] for line in lines]
+              assert len(keys) == len(set(keys)), f'duplicate localization key: {path}'
+              assert required <= set(keys), f'missing library labels: {path}'
+          print('PASS localization key uniqueness and favorites coverage in all bundled languages')
+          PY

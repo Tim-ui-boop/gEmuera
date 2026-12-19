@@ -26,6 +26,27 @@ public partial class FirstWindow
 	OptionButton headerUiScaleOption;
 	Button headerRotateButton;
 	Label gamesCountLabel;
+	Button allGames, favoritesOnly, markFavorite;
+	const string FavoriteFile = "user://library-stars.cfg";
+	readonly HashSet<string> stars = new(StringComparer.Ordinal);
+
+	void ToggleStar()
+	{
+		if (!TryGetSelectedGameEntry(out var entry)) return;
+		var next = new HashSet<string>(stars, StringComparer.Ordinal);
+		if (!next.Add(entry.GameRoot)) next.Remove(entry.GameRoot);
+		using var cfg = new ConfigFile();
+		cfg.SetValue("library", "roots", new List<string>(next).ToArray());
+		if (cfg.Save(FavoriteFile) != Error.Ok)
+		{
+			statusLabel.Text = MultiLanguage.Get("FirstWindow.StarError", "Could not save favorites.");
+			return;
+		}
+		stars.Clear();
+		stars.UnionWith(next);
+		RebuildVisibleGameListFromFilter(entry.GameRoot);
+	}
+
 	readonly List<LauncherGameEntry> allScannedGameEntries = new();
 	bool lastLauncherPortraitMode = false;
 	bool launcherPortraitInitialized = false;
@@ -95,7 +116,7 @@ public partial class FirstWindow
 
 		gameSearchEdit = new LineEdit();
 		gameSearchEdit.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-		gameSearchEdit.CustomMinimumSize = new Vector2(0, 42);
+		gameSearchEdit.CustomMinimumSize = new Vector2(0, 48);
 		gameSearchEdit.PlaceholderText = MultiLanguage.Get("FirstWindow.SearchPlaceholder", "Filter games...");
 		gameSearchEdit.ClearButtonEnabled = true;
 		gameSearchEdit.AddThemeFontSizeOverride("font_size", 15);
@@ -107,6 +128,18 @@ public partial class FirstWindow
 		gamesCountLabel.AddThemeFontSizeOverride("font_size", 13);
 		gamesCountLabel.AddThemeColorOverride("font_color", GEmueraTheme.TextDim);
 		searchRow.AddChild(gamesCountLabel);
+		var filters = new HBoxContainer();
+		var group = new ButtonGroup();
+		allGames = new Button { Text = MultiLanguage.Get("FirstWindow.AllGames", "All games"), ToggleMode = true, ButtonGroup = group, ButtonPressed = true };
+		favoritesOnly = new Button { Text = MultiLanguage.Get("FirstWindow.Favorites", "Favorites"), ToggleMode = true, ButtonGroup = group };
+		foreach (var tab in new[] { allGames, favoritesOnly })
+		{
+			tab.CustomMinimumSize = new Vector2(0, 48);
+			tab.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+			tab.Pressed += () => OnGameSearchTextChanged(gameSearchEdit.Text);
+			filters.AddChild(tab);
+		}
+		gamesListPane.AddChild(filters);
 
 		gameList = new ItemList();
 		gameList.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -120,6 +153,11 @@ public partial class FirstWindow
 		gameList.ItemSelected += OnGameSelected;
 		gameList.ItemActivated += OnGameActivated;
 		gamesListPane.AddChild(gameList);
+		using (var savedStars = new ConfigFile())
+		{
+			if (savedStars.Load(FavoriteFile) == Error.Ok && savedStars.HasSectionKey("library", "roots"))
+				stars.UnionWith(savedStars.GetValue("library", "roots").AsStringArray());
+		}
 
 		gamesListPane.AddChild(CreateGameBrowseControls());
 
@@ -173,6 +211,9 @@ public partial class FirstWindow
 		detailPacksBadgeLabel.Visible = false;
 		badgeRow.AddChild(detailPacksBadgeLabel);
 
+		markFavorite = new Button { CustomMinimumSize = new Vector2(0, 48), Disabled = true };
+		markFavorite.Pressed += ToggleStar;
+		detailBox.AddChild(markFavorite);
 		detailCompatShortcutButton = new Button();
 		detailCompatShortcutButton.Text = MultiLanguage.Get("FirstWindow.AdjustCompatShortcut", "Compatibility & Packs ->");
 		detailCompatShortcutButton.CustomMinimumSize = new Vector2(0, 42);
@@ -237,6 +278,11 @@ public partial class FirstWindow
 		if (detailGameTitleLabel == null || !GodotObject.IsInstanceValid(detailGameTitleLabel))
 			return;
 
+		if (markFavorite == null || !GodotObject.IsInstanceValid(markFavorite)) return;
+		markFavorite.Disabled = entry == null;
+		markFavorite.Text = entry != null && stars.Contains(entry.GameRoot)
+			? MultiLanguage.Get("FirstWindow.Unstar", "Remove from favorites")
+			: MultiLanguage.Get("FirstWindow.Star", "Add to favorites");
 		if (entry == null)
 		{
 			detailGameTitleLabel.Text = MultiLanguage.Get("FirstWindow.SelectGamePrompt", "Select a game");
@@ -305,6 +351,12 @@ public partial class FirstWindow
 			gamesListPane.SizeFlagsStretchRatio = isPortrait ? 1.0f : 1.45f;
 	}
 
+	static bool LibraryMatch(string title, string path, string query, bool onlyStars, bool starred)
+	{
+		return (!onlyStars || starred) && (title.Contains(query, StringComparison.OrdinalIgnoreCase)
+			|| path.Contains(query, StringComparison.OrdinalIgnoreCase));
+	}
+
 	void OnGameSearchTextChanged(string query)
 	{
 		string selectedPath = TryGetSelectedGameEntry(out var current) ? current.GameRoot : LoadLastGamePath();
@@ -321,9 +373,7 @@ public partial class FirstWindow
 		var filtered = new List<LauncherGameEntry>();
 		foreach (var entry in allScannedGameEntries)
 		{
-			if (string.IsNullOrEmpty(filter)
-				|| entry.DisplayName.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0
-				|| entry.GameRoot.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0)
+			if (LibraryMatch(entry.DisplayName, entry.GameRoot, filter, favoritesOnly.ButtonPressed, stars.Contains(entry.GameRoot)))
 			{
 				filtered.Add(entry);
 			}
@@ -341,7 +391,7 @@ public partial class FirstWindow
 			string label = duplicateDisplayNames[entry.DisplayName] > 1
 				? $"{entry.DisplayName} ({GetEntryRouteDescription(entry)})"
 				: entry.DisplayName;
-			gameList.AddItem(label);
+			gameList.AddItem(stars.Contains(entry.GameRoot) ? "★  " + label : label);
 			gameEntries.Add(entry);
 			if (PathsEqual(entry.GameRoot, preferredPath))
 			{
@@ -359,9 +409,9 @@ public partial class FirstWindow
 				: "";
 		}
 
-		if (gameList.ItemCount == 0 && allScannedGameEntries.Count > 0 && !string.IsNullOrEmpty(filter))
+		if (gameList.ItemCount == 0 && allScannedGameEntries.Count > 0 && (favoritesOnly.ButtonPressed || filter.Length > 0))
 		{
-			gameList.AddItem(MultiLanguage.Get("FirstWindow.NoSearchMatch", "No games match filter"));
+			gameList.AddItem(filter.Length == 0 ? MultiLanguage.Get("FirstWindow.EmptyStars", "No favorites yet") : MultiLanguage.Get("FirstWindow.NoSearchMatch", "No matching games"));
 			gameList.SetItemDisabled(0, true);
 		}
 		else if (gameList.ItemCount > 0 && gameList.GetSelectedItems().Length == 0)
@@ -399,13 +449,17 @@ public partial class FirstWindow
 		if (headerRotateButton != null && GodotObject.IsInstanceValid(headerRotateButton))
 			headerRotateButton.Text = MultiLanguage.Get("FirstWindow.Rotate", "Rotate");
 		SyncHeaderLanguageSelection(headerLanguageOption);
+		if (allGames != null) allGames.Text = MultiLanguage.Get("FirstWindow.AllGames", "All games");
+		if (favoritesOnly != null) favoritesOnly.Text = MultiLanguage.Get("FirstWindow.Favorites", "Favorites");
 
 		if (gameTabButton != null) gameTabButton.Text = MultiLanguage.Get("FirstWindow.GameTab", "Games");
 		if (compatTabButton != null) compatTabButton.Text = MultiLanguage.Get("FirstWindow.CompatTab", "Compat");
 		if (diagnosticsTabButton != null) diagnosticsTabButton.Text = MultiLanguage.Get("FirstWindow.DebugLogButton", "Debug / Logs");
 		if (manualTabButton != null) manualTabButton.Text = MultiLanguage.Get("FirstWindow.ManualButton", "Manual");
 		if (startButton != null) startButton.Text = MultiLanguage.Get("FirstWindow.Start", "Start");
-		if (gameSearchEdit != null) gameSearchEdit.PlaceholderText = MultiLanguage.Get("FirstWindow.SearchPlaceholder", "Filter games...");
+		if (gameSearchEdit != null) gameSearchEdit.PlaceholderText = MultiLanguage.Get("FirstWindow.SearchPlaceholder", "Search by title or folder");
+		if (markFavorite != null && TryGetSelectedGameEntry(out var favoriteEntry))
+			UpdateSelectedGameDetailCard(favoriteEntry);
 		if (detailCompatShortcutButton != null)
 			detailCompatShortcutButton.Text = MultiLanguage.Get("FirstWindow.AdjustCompatShortcut", "Compatibility & Packs ->");
 		if (detailLandscapeLockToggle != null)

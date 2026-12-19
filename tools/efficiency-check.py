@@ -98,7 +98,14 @@ private static List<KeyValuePair<string, string>> baselineFiles(string dir, stri
     Require(after[4]<before[4],"allocation regression");
     Console.WriteLine("PASS identical discovery order and lower median allocations");
  }
+
+''' + section('FirstWindow.ModernLayout','static bool LibraryMatch(', 'void OnGameSearchTextChanged') + '''
  static void Main(){
+ Require(LibraryMatch("Era", "/JP/TW", "era", false, false),"title search");
+ Require(!LibraryMatch("Era", "/JP/TW", "", true, false),"exclude unmarked");
+ Require(LibraryMatch("Era", "/JP/TW", "tw", true, true),"favorite path search");
+ Require(!LibraryMatch("Era", "/JP/TW", "other", true, true),"combine filters");
+ Console.WriteLine("PASS library and favorites search");
  var c=new Check(); c.Tick(1.49);Require(!OS.LowProcessorUsageMode,"early");c.Tick(.02);Require(OS.LowProcessorUsageMode,"idle");
  c._Input(new InputEvent());Require(!OS.LowProcessorUsageMode,"touch");c.Tick(1);Require(!OS.LowProcessorUsageMode,"reset");
  foreach(var work in new Action[]{()=>c.Tick(.1,true),()=>c.Tick(.1,gpu:1),()=>c.Tick(.1,text:1),()=>{c.HasPendingUIWork=true;c.Tick(.1);c.HasPendingUIWork=false;},()=>{c.IsWaitingInputSomething=false;c.Tick(.1);c.IsWaitingInputSomething=true;}}){c.Tick(1.5);Require(OS.LowProcessorUsageMode,"rearm");work();Require(!OS.LowProcessorUsageMode,"busy");}
@@ -131,6 +138,11 @@ private static List<KeyValuePair<string, string>> baselineFiles(string dir, stri
  Console.WriteLine("PASS 240 frames each: drag, inertia, pending scroll, background, sprite; idle recovery");
  OS.LowProcessorUsageMode=true;c.Tick(2);c._Input(new InputEvent());Require(OS.LowProcessorUsageMode,"external ownership");
  Console.WriteLine("PASS idle, touch, timer reset, queues, interpreter, external ownership");
+ Require(LibraryMatch("Era", "/JP/TW", "era", false, false),"title search");
+ Require(!LibraryMatch("Era", "/JP/TW", "", true, false),"exclude unmarked");
+ Require(LibraryMatch("Era", "/JP/TW", "tw", true, true),"favorite path search");
+ Require(!LibraryMatch("Era", "/JP/TW", "other", true, true),"combine filters");
+ Console.WriteLine("PASS library and favorites search");
  string root=Directory.CreateTempSubdirectory().FullName+"/";
  try{
  foreach(string f in new[]{"z.erb","A.erb","b/z.erb","A/d.erb","A/#nested/n.erb","bad.erbx"}){Directory.CreateDirectory(Path.GetDirectoryName(root+f));File.WriteAllText(root+f,"");}
