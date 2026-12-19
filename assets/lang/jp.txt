@@ -205,3 +205,6 @@ Scalepad.All=全ゲームに保存
 Scalepad.This=このゲームに保存
 Scalepad.Inherit=既定値を使用
 Scalepad.ResetGlobal=全体設定をリセット
+Library.Power=自動節電
+Library.Plain=拡張なしで今回だけ起動
+Library.PowerError=設定にアクセスできません。

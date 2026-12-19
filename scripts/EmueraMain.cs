@@ -76,6 +76,7 @@ public partial class EmueraMain : Node
 		return EmueraTextRenderComponent.Submit(text, fontName, fontSize, fontStyle, color, width, height);
 	}
 
+	bool adaptiveEnabled;
 	bool startupStarted = false;
 	bool ownsIdleMode;
 	double quietSeconds;
@@ -149,6 +150,7 @@ public partial class EmueraMain : Node
 
 		// Setup path resolution
 		string eraPath = FirstWindow.ResolveStartupGamePath();
+		adaptiveEnabled = FirstWindow.AdaptiveForLaunch(eraPath);
 		if (string.IsNullOrEmpty(eraPath) || !uEmuera.Utils.DirectoryExists(eraPath))
 		{
 			eraPath = ProjectSettings.GlobalizePath("res://eraAkumaMaid0.305-CH-正式版");
@@ -276,7 +278,7 @@ public partial class EmueraMain : Node
 		var console = GlobalStatic.Console;
 		var content = EmueraContent.instance;
 		#if GODOT_ANDROID
-		bool quiet = console != null && console.IsWaitingInputSomething && !hadUiWork
+		bool quiet = console != null && adaptiveEnabled && console.IsWaitingInputSomething && !hadUiWork
 			&& content != null && !content.ConsumeVisualMotion()
 			&& !GenericUtils.HasPendingUIWork && EmueraGpuRenderComponent.QueuedWorkCount == 0
 			&& EmueraTextRenderComponent.QueuedWorkCount == 0;

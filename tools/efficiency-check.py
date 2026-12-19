@@ -19,6 +19,8 @@ class uEmuera { public class Utils {
  public static List<string> GetDirectoryPaths(string dir) => Directory.GetDirectories(dir).OrderByDescending(x=>x,StringComparer.OrdinalIgnoreCase).ToList();
 }}
 class Check:Host {
+ bool adaptiveEnabled=true;
+''' + section('FirstWindow.ModernLayout','internal static bool ReadBattery(', 'static string BatteryFile') + '''
  bool IsWaitingInputSomething=true;
  bool HasPendingUIWork;
  int QueuedWorkCount;
@@ -101,6 +103,14 @@ private static List<KeyValuePair<string, string>> baselineFiles(string dir, stri
 
 ''' + section('FirstWindow.ModernLayout','static void PromoteRecent(', 'void OnGameSearchTextChanged') + '''
  static void Main(){
+ var file=Path.Combine(Environment.CurrentDirectory,"prefs.json");
+ Require(ReadBattery(file,"A"),"default");WriteBattery(file,"A",false);
+ Require(!ReadBattery(file,"A/") && ReadBattery(file,"B"),"persist and isolate");
+ WriteBattery(file,"B",false);WriteBattery(file,"A",true);
+ Require(ReadBattery(file,"A") && !ReadBattery(file,"B"),"restore independently");
+ var off=new Check{adaptiveEnabled=false};off.Tick(4);Require(!OS.LowProcessorUsageMode,"bypass");
+ Require(!AllowAdaptive(file,"A",true) && AllowAdaptive(file,"A",false),"one launch only");
+ Console.WriteLine("PASS per-game persistence, isolation, bypass and normal relaunch");
  var history=new List<string>();for(int n=0;n<16;n++) PromoteRecent(history,n.ToString());PromoteRecent(history,"7");
  Require(history.Count==12 && history[0]=="7" && history[1]=="15" && history.Distinct().Count()==12 && !history.Contains("3"),"recent");
  Console.WriteLine("PASS recent order, capacity and deduplication");

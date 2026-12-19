@@ -26,6 +26,28 @@ public partial class FirstWindow
 	OptionButton headerUiScaleOption;
 	Button headerRotateButton;
 	Label gamesCountLabel;
+	MenuButton launchOptions;
+	internal static bool BypassOnce;
+	internal static bool ReadBattery(string file, string path) => !DisabledRoots(file).Contains(path.TrimEnd('/'));
+	static HashSet<string> DisabledRoots(string file) => File.Exists(file)
+		? System.Text.Json.JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(file)) ?? new()
+		: new();
+	static void WriteBattery(string file, string path, bool enabled)
+	{
+		var roots = DisabledRoots(file);
+		if (enabled) roots.Remove(path.TrimEnd('/')); else roots.Add(path.TrimEnd('/'));
+		File.WriteAllText(file + ".tmp", System.Text.Json.JsonSerializer.Serialize(roots));
+		File.Move(file + ".tmp", file, true);
+	}
+	internal static bool AllowAdaptive(string file, string path, bool bypass) => !bypass && !string.IsNullOrEmpty(path) && ReadBattery(file, path);
+	static string BatteryFile => ProjectSettings.GlobalizePath("user://battery-games.json");
+	internal static bool AdaptiveForLaunch(string path)
+	{
+		bool bypass = BypassOnce;
+		BypassOnce = false;
+		try { return AllowAdaptive(BatteryFile, path, bypass); }
+		catch (Exception) { return false; }
+	}
 	Button allGames, favoritesOnly, markFavorite, recentTab;
 	const string HistoryFile = "user://library-recent.cfg";
 	readonly List<string> recentRoots = ReadRecent();
@@ -271,7 +293,28 @@ public partial class FirstWindow
 		startButton.AddThemeFontSizeOverride("font_size", 19);
 		GEmueraTheme.ApplyAccentButton(startButton);
 		startButton.Pressed += OnStartPressed;
-		detailBox.AddChild(startButton);
+		var playRow = new HBoxContainer();
+		detailBox.AddChild(playRow);
+		playRow.AddChild(startButton);
+		launchOptions = new MenuButton { Text = "•••", Disabled = true, CustomMinimumSize = new Vector2(56,56) };
+		playRow.AddChild(launchOptions);
+		var options = launchOptions.GetPopup();
+		options.AboutToPopup += () =>
+		{
+			options.Clear();
+			if (!TryGetSelectedGameEntry(out var game)) return;
+			options.AddCheckItem(MultiLanguage.Get("Library.Power", "Adaptive battery saving"), 0);
+			options.AddItem(MultiLanguage.Get("Library.Plain", "Launch without enhancements"), 1);
+			try { options.SetItemChecked(0, ReadBattery(BatteryFile, game.GameRoot)); }
+			catch (Exception) { options.SetItemDisabled(0,true); statusLabel.Text = MultiLanguage.Get("Library.PowerError", "Cannot access preferences."); }
+		};
+		options.IdPressed += id =>
+		{
+			if (!TryGetSelectedGameEntry(out var game)) return;
+			if (id == 1) { LaunchGameEntry(game, true); return; }
+			try { WriteBattery(BatteryFile, game.GameRoot, !options.IsItemChecked(0)); }
+			catch (Exception) { statusLabel.Text = MultiLanguage.Get("Library.PowerError", "Cannot access preferences."); }
+		};
 
 		return gamesSplitBox;
 	}
@@ -300,7 +343,7 @@ public partial class FirstWindow
 			return;
 
 		if (markFavorite == null || !GodotObject.IsInstanceValid(markFavorite)) return;
-		markFavorite.Disabled = entry == null;
+		launchOptions.Disabled = markFavorite.Disabled = entry == null;
 		markFavorite.Text = entry != null && stars.Contains(entry.GameRoot)
 			? MultiLanguage.Get("FirstWindow.Unstar", "Remove from favorites")
 			: MultiLanguage.Get("FirstWindow.Star", "Add to favorites");

@@ -1644,11 +1644,12 @@ public partial class FirstWindow : Control
 		LaunchGameEntry(entry);
 	}
 
-	void LaunchGameEntry(LauncherGameEntry entry)
+	void LaunchGameEntry(LauncherGameEntry entry, bool bypass = false)
 	{
 		CommitCompatPackEdit();
 		SetSelectedGamePath(entry.GameRoot, GetSelectedCoreProfileName(entry));
-		GetTree().ChangeSceneToFile("res://assets/scenes/main.tscn");
+		BypassOnce = bypass;
+		if (GetTree().ChangeSceneToFile("res://assets/scenes/main.tscn") != Error.Ok) BypassOnce = false;
 	}
 
 	public static string ResolveStartupGamePath()

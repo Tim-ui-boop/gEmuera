@@ -263,3 +263,6 @@ Scalepad.All=Save scale for all games
 Scalepad.This=Save scale for this game
 Scalepad.Inherit=Use the default scale
 Scalepad.ResetGlobal=Reset the global scale
+Library.Power=Adaptive battery saving
+Library.Plain=Launch without enhancements once
+Library.PowerError=Cannot access battery preferences.

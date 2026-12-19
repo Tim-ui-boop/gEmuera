@@ -204,3 +204,6 @@ Scalepad.All=保存到所有游戏
 Scalepad.This=保存到此游戏
 Scalepad.Inherit=恢复默认设置
 Scalepad.ResetGlobal=重置全局默认值
+Library.Power=自适应省电
+Library.Plain=仅此次关闭增强功能启动
+Library.PowerError=无法访问设置。
