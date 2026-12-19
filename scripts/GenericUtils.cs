@@ -470,6 +470,12 @@ internal static partial class GenericUtils
 
     public static void FlushUI()
     {
+        // Empty frames still release frame-fence waiters.
+        if (!HasPendingUIWork)
+        {
+            Interlocked.Increment(ref uiFrameGeneration);
+            return;
+        }
         int maxActions = OS.GetName() == "Android" ? AndroidMaxUiActionsPerFrame : DesktopMaxUiActionsPerFrame;
         ulong budgetUsec = OS.GetName() == "Android" ? AndroidUiBudgetUsec : DesktopUiBudgetUsec;
         ulong startUsec = Time.GetTicksUsec();

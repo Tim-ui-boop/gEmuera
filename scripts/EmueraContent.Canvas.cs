@@ -756,17 +756,18 @@ public partial class EmueraContent
 	{
 		if (canvasImageOverlayNodes.Count == 0 && canvasDivOverlayNodes.Count == 0)
 			return;
-		var staleLineNos = new List<int>();
+		List<int> staleLineNos = null;
 		foreach (int lineNo in canvasImageOverlayNodes.Keys)
 		{
-			if (!lineNumbers.Contains(lineNo) && !staleLineNos.Contains(lineNo))
-				staleLineNos.Add(lineNo);
+			if (!lineNumbers.Contains(lineNo))
+				(staleLineNos ??= new List<int>()).Add(lineNo);
 		}
 		foreach (int lineNo in canvasDivOverlayNodes.Keys)
 		{
-			if (!lineNumbers.Contains(lineNo) && !staleLineNos.Contains(lineNo))
-				staleLineNos.Add(lineNo);
+			if (!lineNumbers.Contains(lineNo) && !canvasImageOverlayNodes.ContainsKey(lineNo))
+				(staleLineNos ??= new List<int>()).Add(lineNo);
 		}
+		if (staleLineNos == null) return;
 		for (int i = 0; i < staleLineNos.Count; i++)
 		{
 			ReleaseCanvasImageOverlays(staleLineNos[i]);

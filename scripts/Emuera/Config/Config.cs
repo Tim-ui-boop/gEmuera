@@ -459,10 +459,10 @@ namespace MinorShift.Emuera
 		static readonly StrIgnoreCaseComparer ignoreCaseComparer = new StrIgnoreCaseComparer();
 
 		//KeyValuePair<相対パス, 完全パス>のリストを返す。
-		private static List<KeyValuePair<string, string>> getFiles(string dir, string rootdir, string pattern, bool toponly, bool sort)
+		private static List<KeyValuePair<string, string>> getFiles(string dir, string rootdir, string pattern, bool toponly, bool sort, List<KeyValuePair<string, string>> retList = null)
 		{
 			StringComparison strComp = StringComparison.OrdinalIgnoreCase;
-			List<KeyValuePair<string, string>> retList = new List<KeyValuePair<string, string>>();
+			retList ??= new List<KeyValuePair<string, string>>();
 			string RelativePath;//相対ディレクトリ名
 			if (string.Equals(dir, rootdir, strComp))//現在のパスが検索ルートパスに等しい
 				RelativePath = "";
@@ -481,7 +481,7 @@ namespace MinorShift.Emuera
 			if (sort)
 				filepaths.Sort(ignoreCaseComparer);
 			for (int i = 0; i < filepaths.Count; i++)
-				if (Path.GetExtension(filepaths[i]).Length <= 4)//".erb"や".csv"であること。放置すると".erb*"等を拾う。
+				if (Path.GetExtension(filepaths[i].AsSpan()).Length <= 4)//".erb"や".csv"であること。放置すると".erb*"等を拾う。
 					retList.Add(new KeyValuePair<string, string>(RelativePath + Path.GetFileName(filepaths[i]), filepaths[i]));
 			if (!toponly)
 			{//サブフォルダ内の検索
@@ -491,7 +491,7 @@ namespace MinorShift.Emuera
 					if (sort)
 						dirList.Sort(ignoreCaseComparer);
 					for (int i = 0; i < dirList.Count; i++)
-						retList.AddRange(getFiles(dirList[i], rootdir, pattern, toponly, sort));
+						getFiles(dirList[i], rootdir, pattern, toponly, sort, retList);
 				}
 			}
 			return retList;
