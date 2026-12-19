@@ -102,7 +102,16 @@ private static List<KeyValuePair<string, string>> baselineFiles(string dir, stri
  }
 
 ''' + section('FirstWindow.ModernLayout','static void PromoteRecent(', 'void OnGameSearchTextChanged') + '''
+''' + section('Panels/OptionWindow','static bool SettingMatches(', 'VBoxContainer CreateGroup(') + '''
  static void Main(){
+ Require(SettingMatches("Font Size"," SIZE ") && SettingMatches("表示倍率","倍率") && !SettingMatches("Input","volume"),"settings search");
+ var namesFile=Path.Combine(Environment.CurrentDirectory,"names.json");
+ SaveAlias(namesFile,"A","Original","  新 title  ");SaveAlias(namesFile,"B","Original","Second");
+ Require(LoadAliases(namesFile)["A"]=="新 title" && LoadAliases(namesFile)["B"]=="Second","reload names");
+ SaveAlias(namesFile,"A","Original"," ");Require(!LoadAliases(namesFile).ContainsKey("A") && LoadAliases(namesFile)["B"]=="Second","reset isolated");
+ Console.WriteLine("PASS settings search, persistent aliases and isolated reset");
+ Require(CompareLibrary("Alpha","beta","x","y",false)<0 && CompareLibrary("Alpha","beta","x","y",true)>0 && CompareLibrary("A","a","1","2",true)<0,"library sort");
+ Require(LibraryMatch("Alias Original","root","alias",false,false),"alias");
  var file=Path.Combine(Environment.CurrentDirectory,"prefs.json");
  Require(ReadBattery(file,"A"),"default");WriteBattery(file,"A",false);
  Require(!ReadBattery(file,"A/") && ReadBattery(file,"B"),"persist and isolate");

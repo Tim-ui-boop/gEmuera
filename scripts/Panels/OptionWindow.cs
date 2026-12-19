@@ -244,7 +244,11 @@ public partial class OptionWindow : Control
 		scroll.SizeFlagsVertical = SizeFlags.ExpandFill;
 		scroll.HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled;
 		var sectionPicker = new OptionButton { CustomMinimumSize = new Vector2(0, 44), FitToLongestItem = false };
-		rootVBox.AddChild(sectionPicker);
+		var searchBar = new VBoxContainer();
+		var settingsSearch = new LineEdit { ClearButtonEnabled = true, CustomMinimumSize = new Vector2(0,44) };
+		searchBar.AddChild(settingsSearch);
+		searchBar.AddChild(sectionPicker);
+		rootVBox.AddChild(searchBar);
 		rootVBox.AddChild(scroll);
 
 		var content = new VBoxContainer();
@@ -631,20 +635,50 @@ public partial class OptionWindow : Control
 		// 实现见 OptionWindow.EmueraConfig.cs，放在 System 组之后、Close 之前）。
 		BuildEmueraConfigSection(content);
 		Label[] headings = { displayGroupTitle, mobileLayoutGroupTitle, quickGroupTitle, inputGroupTitle, systemGroupTitle };
+		var destinations = new System.Collections.Generic.List<Control>();
 		void RefreshSections()
 		{
+			settingsSearch.PlaceholderText = MultiLanguage.Get("Settings.Find", "Search settings…");
+			var query = settingsSearch.Text.Trim();
 			sectionPicker.Clear();
+			destinations.Clear();
 			sectionPicker.AddItem(MultiLanguage.Get("Settings.Jump", "Jump to section…"));
-			foreach (var heading in headings) sectionPicker.AddItem(heading.Text);
+			foreach (var heading in headings)
+			{
+				if (query.Length == 0 || SettingMatches(heading.Text, query))
+				{
+					destinations.Add(heading);
+					sectionPicker.AddItem(heading.Text);
+				}
+				if (query.Length == 0) continue;
+				foreach (var child in heading.GetParent().GetChildren())
+				{
+					if (child is not HBoxContainer row || !row.Visible) continue;
+					foreach (var field in row.GetChildren())
+					{
+						if (field is not Label label || !SettingMatches(label.Text, query)) continue;
+						destinations.Add(row);
+						sectionPicker.AddItem(heading.Text + " · " + label.Text);
+						break;
+					}
+				}
+			}
+			if (query.Length > 0)
+				sectionPicker.SetItemText(0, destinations.Count == 0 ? MultiLanguage.Get("Settings.None", "No matching settings") : destinations.Count + " · " + sectionPicker.GetItemText(1));
 			sectionPicker.Select(0);
 		}
-		sectionPicker.GetPopup().AboutToPopup += RefreshSections;
+		settingsSearch.TextChanged += _ =>
+		{
+			RefreshSections();
+			if (destinations.Count > 0) scroll.EnsureControlVisible(destinations[0]);
+		};
 		sectionPicker.ItemSelected += index =>
 		{
-			if (index > 0) scroll.EnsureControlVisible(headings[(int)index - 1]);
+			if (index > 0 && index <= destinations.Count) scroll.EnsureControlVisible(destinations[(int)index - 1]);
 			sectionPicker.Select(0);
 		};
 		sectionPicker.VisibilityChanged += RefreshSections;
+		sectionPicker.GetPopup().AboutToPopup += RefreshSections;
 		Callable.From(RefreshSections).CallDeferred();
 
 		// Close button: pinned footer outside the scroll area.
@@ -658,6 +692,8 @@ public partial class OptionWindow : Control
 	}
 
 	/// <summary>分组容器：次级文字色标题 + 1px 分隔线，组内行间距 8。</summary>
+	static bool SettingMatches(string label, string query) => label.Contains(query.Trim(), System.StringComparison.OrdinalIgnoreCase);
+
 	VBoxContainer CreateGroup(VBoxContainer parent, out Label titleLabel)
 	{
 		var group = new VBoxContainer();

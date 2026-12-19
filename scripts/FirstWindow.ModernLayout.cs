@@ -48,6 +48,31 @@ public partial class FirstWindow
 		try { return AllowAdaptive(BatteryFile, path, bypass); }
 		catch (Exception) { return false; }
 	}
+	static string NamesFile => ProjectSettings.GlobalizePath("user://library-names.json");
+	Dictionary<string,string> libraryNames = new();
+	OptionButton libraryOrder;
+	string LibraryTitle(LauncherGameEntry game) => libraryNames.TryGetValue(game.GameRoot, out var alias) ? alias : game.DisplayName;
+
+	void EditLibraryTitle(LauncherGameEntry game)
+	{
+		var dialog = new ConfirmationDialog { Title = MultiLanguage.Get("Library.Rename", "Edit display name") };
+		var field = new LineEdit { Text = LibraryTitle(game), PlaceholderText = game.DisplayName, MaxLength = 100, ClearButtonEnabled = true, CustomMinimumSize = new Vector2(240,48) };
+		dialog.AddChild(field);
+		AddChild(dialog);
+		dialog.Confirmed += () =>
+		{
+			try { libraryNames = SaveAlias(NamesFile, game.GameRoot, game.DisplayName, field.Text); }
+			catch (Exception)
+			{
+				statusLabel.Text = MultiLanguage.Get("Library.NameError", "Could not save display name.");
+			}
+			RebuildVisibleGameListFromFilter(game.GameRoot);
+		};
+		dialog.VisibilityChanged += () => { if (!dialog.Visible) dialog.QueueFree(); };
+		dialog.PopupCentered();
+		field.GrabFocus();
+		field.SelectAll();
+	}
 	Button allGames, favoritesOnly, markFavorite, recentTab;
 	const string HistoryFile = "user://library-recent.cfg";
 	readonly List<string> recentRoots = ReadRecent();
@@ -168,6 +193,13 @@ public partial class FirstWindow
 		gamesCountLabel.AddThemeFontSizeOverride("font_size", 13);
 		gamesCountLabel.AddThemeColorOverride("font_color", GEmueraTheme.TextDim);
 		searchRow.AddChild(gamesCountLabel);
+		try { libraryNames = LoadAliases(NamesFile); } catch (Exception) { GD.PushWarning("Unable to read display names"); }
+		libraryOrder = new OptionButton { CustomMinimumSize = new Vector2(84,48), FitToLongestItem = false };
+		libraryOrder.AddItem(MultiLanguage.Get("Library.Sort", "Sort"));
+		libraryOrder.AddItem("A → Z");
+		libraryOrder.AddItem("Z → A");
+		libraryOrder.ItemSelected += _ => OnGameSearchTextChanged(gameSearchEdit.Text);
+		searchRow.AddChild(libraryOrder);
 		var filters = new HBoxContainer();
 		var group = new ButtonGroup();
 		allGames = new Button { Text = MultiLanguage.Get("FirstWindow.AllGames", "All games"), ToggleMode = true, ButtonGroup = group, ButtonPressed = true };
@@ -305,12 +337,14 @@ public partial class FirstWindow
 			if (!TryGetSelectedGameEntry(out var game)) return;
 			options.AddCheckItem(MultiLanguage.Get("Library.Power", "Adaptive battery saving"), 0);
 			options.AddItem(MultiLanguage.Get("Library.Plain", "Launch without enhancements"), 1);
+			options.AddItem(MultiLanguage.Get("Library.Rename", "Edit display name"), 2);
 			try { options.SetItemChecked(0, ReadBattery(BatteryFile, game.GameRoot)); }
 			catch (Exception) { options.SetItemDisabled(0,true); statusLabel.Text = MultiLanguage.Get("Library.PowerError", "Cannot access preferences."); }
 		};
 		options.IdPressed += id =>
 		{
 			if (!TryGetSelectedGameEntry(out var game)) return;
+			if (id == 2) { EditLibraryTitle(game); return; }
 			if (id == 1) { LaunchGameEntry(game, true); return; }
 			try { WriteBattery(BatteryFile, game.GameRoot, !options.IsItemChecked(0)); }
 			catch (Exception) { statusLabel.Text = MultiLanguage.Get("Library.PowerError", "Cannot access preferences."); }
@@ -357,7 +391,7 @@ public partial class FirstWindow
 			return;
 		}
 
-		detailGameTitleLabel.Text = entry.DisplayName;
+		detailGameTitleLabel.Text = LibraryTitle(entry);
 		detailGamePathLabel.Text = entry.GameRoot;
 
 		string effectiveProfile = GetSelectedCoreProfileName(entry);
@@ -425,6 +459,24 @@ public partial class FirstWindow
 		if (roots.Count > 12) roots.RemoveRange(12, roots.Count - 12);
 	}
 
+	static Dictionary<string,string> LoadAliases(string file) => File.Exists(file)
+		? System.Text.Json.JsonSerializer.Deserialize<Dictionary<string,string>>(File.ReadAllText(file)) ?? new()
+		: new();
+	static Dictionary<string,string> SaveAlias(string file, string path, string original, string input)
+	{
+		var names = LoadAliases(file);
+		string title = input.Trim();
+		if (title.Length == 0 || title == original) names.Remove(path);
+		else names[path] = title;
+		File.WriteAllText(file + ".tmp", System.Text.Json.JsonSerializer.Serialize(names));
+		File.Move(file + ".tmp", file, true);
+		return names;
+	}
+	static int CompareLibrary(string a, string b, string pathA, string pathB, bool reverse)
+	{
+		int order = reverse ? StringComparer.OrdinalIgnoreCase.Compare(b,a) : StringComparer.OrdinalIgnoreCase.Compare(a,b);
+		return order == 0 ? StringComparer.Ordinal.Compare(pathA,pathB) : order;
+	}
 	static bool LibraryMatch(string title, string path, string query, bool onlyStars, bool starred)
 	{
 		return (!onlyStars || starred) && (title.Contains(query, StringComparison.OrdinalIgnoreCase)
@@ -448,25 +500,32 @@ public partial class FirstWindow
 		foreach (var entry in allScannedGameEntries)
 		{
 			if (recentTab.ButtonPressed && !recentRoots.Contains(entry.GameRoot)) continue;
-			if (LibraryMatch(entry.DisplayName, entry.GameRoot, filter, favoritesOnly.ButtonPressed, stars.Contains(entry.GameRoot)))
+			if (LibraryMatch(LibraryTitle(entry) + " " + entry.DisplayName, entry.GameRoot, filter, favoritesOnly.ButtonPressed, stars.Contains(entry.GameRoot)))
 			{
 				filtered.Add(entry);
 			}
 		}
 
+		libraryOrder.Disabled = recentTab.ButtonPressed;
+		if (!recentTab.ButtonPressed && libraryOrder.Selected > 0)
+		{
+			var titles = new Dictionary<LauncherGameEntry,string>();
+			foreach (var game in filtered) titles[game] = LibraryTitle(game);
+			filtered.Sort((a,b) => CompareLibrary(titles[a], titles[b], a.GameRoot, b.GameRoot, libraryOrder.Selected == 2));
+		}
 		if (recentTab.ButtonPressed) filtered.Sort((a,b) => recentRoots.IndexOf(a.GameRoot).CompareTo(recentRoots.IndexOf(b.GameRoot)));
 		var duplicateDisplayNames = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 		foreach (LauncherGameEntry entry in filtered)
 		{
-			duplicateDisplayNames.TryGetValue(entry.DisplayName, out int count);
-			duplicateDisplayNames[entry.DisplayName] = count + 1;
+			duplicateDisplayNames.TryGetValue(LibraryTitle(entry), out int count);
+			duplicateDisplayNames[LibraryTitle(entry)] = count + 1;
 		}
 
 		foreach (LauncherGameEntry entry in filtered)
 		{
-			string label = duplicateDisplayNames[entry.DisplayName] > 1
-				? $"{entry.DisplayName} ({GetEntryRouteDescription(entry)})"
-				: entry.DisplayName;
+			string label = duplicateDisplayNames[LibraryTitle(entry)] > 1
+				? $"{LibraryTitle(entry)} ({GetEntryRouteDescription(entry)})"
+				: LibraryTitle(entry);
 			gameList.AddItem(stars.Contains(entry.GameRoot) ? "★  " + label : label);
 			gameEntries.Add(entry);
 			if (PathsEqual(entry.GameRoot, preferredPath))
@@ -525,6 +584,7 @@ public partial class FirstWindow
 		if (headerRotateButton != null && GodotObject.IsInstanceValid(headerRotateButton))
 			headerRotateButton.Text = MultiLanguage.Get("FirstWindow.Rotate", "Rotate");
 		SyncHeaderLanguageSelection(headerLanguageOption);
+		if (libraryOrder != null) libraryOrder.SetItemText(0, MultiLanguage.Get("Library.Sort", "Sort"));
 		if (recentTab != null) recentTab.Text = MultiLanguage.Get("Library.Recent", "Recent");
 		if (allGames != null) allGames.Text = MultiLanguage.Get("FirstWindow.AllGames", "All games");
 		if (favoritesOnly != null) favoritesOnly.Text = MultiLanguage.Get("FirstWindow.Favorites", "Favorites");
