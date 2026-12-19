@@ -77,7 +77,23 @@ public partial class EmueraMain : Node
 	}
 
 	bool startupStarted = false;
-	int idleFrameCount = 0;
+	bool ownsIdleMode;
+	double quietSeconds;
+
+	// Let Godot skip unchanged draws without limiting animation or input FPS.
+	void SetIdleDrawing(bool idle)
+	{
+		if (idle == ownsIdleMode || (idle && OS.LowProcessorUsageMode))
+			return;
+		OS.LowProcessorUsageMode = idle;
+		ownsIdleMode = idle;
+	}
+
+	public override void _Input(InputEvent inputEvent)
+	{
+		quietSeconds = 0;
+		SetIdleDrawing(false);
+	}
 	Control startupOverlay;
 	Label startupStatusLabel;
 
@@ -222,6 +238,7 @@ public partial class EmueraMain : Node
 	public override void _Process(double delta)
 	{
 		GenericUtils.FlushLogs();
+		bool hadUiWork = GenericUtils.HasPendingUIWork;
 		GenericUtils.FlushUI();
 		if (GenericUtils.IsPerformanceSamplingEnabled)
 			GenericUtils.SamplePerformanceFrame(delta,
@@ -245,16 +262,6 @@ public partial class EmueraMain : Node
 			return;
 		}
 
-		var console = GlobalStatic.Console;
-		var content = EmueraContent.instance;
-		bool hasPendingUiWork = GenericUtils.HasPendingUIWork;
-		bool waitingForInput = console != null && console.IsWaitingInputSomething;
-		if (waitingForInput && !hasPendingUiWork)
-			idleFrameCount = Math.Min(idleFrameCount + 1, 30);
-		else
-			idleFrameCount = 0;
-		FrameRateHelper.ApplyAdaptive(idleFrameCount >= 2, hasPendingUiWork, false);
-
 		if (GlobalStatic.MainWindow != null)
 			GlobalStatic.MainWindow.Update();
 
@@ -265,6 +272,15 @@ public partial class EmueraMain : Node
 		if (MinorShift._Library.WinInput.ConsumeKeyRefreshRequest())
 			MinorShift._Library.WinInput.UpdateKeyState();
 
+		var console = GlobalStatic.Console;
+		var content = EmueraContent.instance;
+		#if GODOT_ANDROID
+		bool quiet = console != null && console.IsWaitingInputSomething && !hadUiWork
+			&& !GenericUtils.HasPendingUIWork && EmueraGpuRenderComponent.QueuedWorkCount == 0
+			&& EmueraTextRenderComponent.QueuedWorkCount == 0;
+		quietSeconds = quiet ? quietSeconds + delta : 0;
+		SetIdleDrawing(quietSeconds >= 1.5);
+#endif
 		if (console != null && content != null)
 		{
 			bool needsInput = console.IsWaitingInputSomething;
@@ -275,6 +291,7 @@ public partial class EmueraMain : Node
 
 	public override void _ExitTree()
 	{
+		SetIdleDrawing(false);
 		GenericUtils.NotifyApplicationShutdown();
 		StopLegacySession();
 		working = false;

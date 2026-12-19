@@ -764,7 +764,7 @@ public partial class EmueraContent
 		}
 		foreach (int lineNo in canvasDivOverlayNodes.Keys)
 		{
-			if (!lineNumbers.Contains(lineNo))
+			if (!lineNumbers.Contains(lineNo) && !canvasImageOverlayNodes.ContainsKey(lineNo))
 				(staleLineNos ??= new List<int>()).Add(lineNo);
 		}
 		if (staleLineNos == null) return;
