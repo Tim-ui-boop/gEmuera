@@ -278,6 +278,21 @@ public partial class FirstWindow : Control
 		headerRefreshButton.AddThemeFontSizeOverride("font_size", 18);
 		GEmueraTheme.ApplyButton(headerRefreshButton, GEmueraTheme.Surface, GEmueraTheme.Border);
 		headerRefreshButton.Pressed += () => ScanGames();
+		var appearance = new MenuButton { Text = "◐", CustomMinimumSize = new Vector2(44,44), TooltipText = MultiLanguage.Get("Appearance.Theme", "Theme") };
+		var paletteMenu = appearance.GetPopup();
+		string[] themes = { MultiLanguage.Get("Appearance.Night", "Midnight"), "AMOLED", MultiLanguage.Get("Appearance.Warm", "Amber"), MultiLanguage.Get("Appearance.Jade", "Jade") };
+		for (int n = 0; n < themes.Length; n++)
+		{
+			paletteMenu.AddRadioCheckItem(themes[n], n);
+			paletteMenu.SetItemChecked(n, GEmueraTheme.Palette == n);
+		}
+		paletteMenu.IdPressed += id =>
+		{
+			if (saveOperation || id == GEmueraTheme.Palette) return;
+			if (GEmueraTheme.ChoosePalette((int)id)) GetTree().ReloadCurrentScene();
+			else statusLabel.Text = MultiLanguage.Get("Library.PowerError", "Could not save preferences");
+		};
+		header.AddChild(appearance);
 		header.AddChild(headerRefreshButton);
 
 		header.AddChild(CreateHeaderLanguageOption());

@@ -30,6 +30,7 @@ public partial class FirstWindow
 	Label gamesCountLabel;
 	MenuButton launchOptions;
 	internal static bool BypassOnce;
+	internal static bool PlainSession { get; private set; }
 	internal static bool ReadBattery(string file, string path) => !DisabledRoots(file).Contains(path.TrimEnd('/'));
 	static HashSet<string> DisabledRoots(string file) => File.Exists(file)
 		? System.Text.Json.JsonSerializer.Deserialize<HashSet<string>>(File.ReadAllText(file)) ?? new()
@@ -46,6 +47,7 @@ public partial class FirstWindow
 	internal static bool AdaptiveForLaunch(string path)
 	{
 		bool bypass = BypassOnce;
+		PlainSession = bypass;
 		BypassOnce = false;
 		try { return AllowAdaptive(BatteryFile, path, bypass); }
 		catch (Exception) { return false; }

@@ -233,6 +233,30 @@ jobs:
           }
           ls -lh ".godot/mono/temp/bin/Debug/gemuera-c#.dll"
 
+      - name: Exercise ERA numeric and string input in isolated game
+        run: |
+          set -eu
+          python3 - <<'PY'
+          import json, tempfile, subprocess, os
+          from pathlib import Path
+          with tempfile.TemporaryDirectory() as temp:
+              base=Path(temp)
+              game=base/'game'
+              for name in ['ERB','CSV']: (game/name).mkdir(parents=True)
+              (game/'CSV/GameBase.csv').write_text('コード,1234567\nタイトル,Input fixture\nバージョン,1000\n',encoding='utf-8-sig')
+              (game/'ERB/MAIN.ERB').write_text('@SYSTEM_TITLE\nPRINTBUTTON "Travel", 7\nPRINTL\nINPUT\nIF RESULT != 7\n THROW Wrong number\nENDIF\nPRINTBUTTON "Rest", "rest"\nPRINTL\nINPUTS\nIF RESULTS != "rest"\n THROW Wrong text\nENDIF\nPRINTL FIXTURE_COMPLETE\nINPUT\n',encoding='utf-8-sig')
+              for backend in ['controls','canvas']:
+                  out=base/backend
+                  out.mkdir()
+                  cfg=json.loads(Path('tools/legacy-runner/fixtures/display-smoke.json').read_text())
+                  cfg.update(gameRoot=str(game),outputDirectory=str(out),displayBackend=backend,captureScreenshot=False,inputs=[dict(value='7',expectedInputType='IntValue'),dict(value='rest',expectedInputType='StrValue')])
+                  path=base/'config.json'
+                  path.write_text(json.dumps(cfg))
+                  subprocess.run([os.environ['GODOT_BIN'],'--headless','--path','.','--scene','res://tools/legacy-runner/legacy_runner.tscn','--','--m0-runner-config='+str(path)],check=True,timeout=90)
+                  assert any('FIXTURE_COMPLETE' in f.read_text(errors='ignore') for f in out.rglob('*.json')), 'missing final output'
+                  print('PASS ERA replay',backend)
+          PY
+
       - name: Export debug APK
         run: |
           set -uo pipefail

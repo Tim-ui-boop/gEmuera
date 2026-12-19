@@ -105,8 +105,12 @@ private static List<KeyValuePair<string, string>> baselineFiles(string dir, stri
 ''' + section('Panels/OptionWindow','static bool SettingMatches(', 'VBoxContainer CreateGroup(') + '''
 ''' + section('EmueraContent','static string ReaderLines(', 'void OpenReader()') + '''
  static void Main(){
+ Require(UniqueCommand(new[]{("Travel","1"), ("Rest","2")},"1")=="Travel" && UniqueCommand(new[]{("Travel","1"),("Discard","1")},"1")==null && UniqueCommand(new[]{("Rest","2")},"1")==null,"active commands");
+ Console.WriteLine("PASS unique, ambiguous and missing command binding");
  var originals=new[]{"移動","Rest"};var dictionary=new Dictionary<string,string>{{"移動","Travel"}};
  Require(ReaderLines(originals,"travel",dictionary).Trim()=="移動  →  Travel" && ReaderLines(originals,"travel",null)=="" && originals[0]=="移動","reader isolation");
+ dictionary["金{n}"]="Money {n}";
+ Require(TranslateReader("金123", dictionary)=="金123  →  Money 123" && TranslateReader("金1 2",dictionary)=="金1 2" && TranslateReader("移動",dictionary)=="移動  →  Travel","template");
  Console.WriteLine("PASS reader translation isolation and case insensitive search");
  var sandbox=Directory.CreateTempSubdirectory().FullName;
  var gameDir=Path.Combine(sandbox,"game");var store=Path.Combine(sandbox,"store");Directory.CreateDirectory(Path.Combine(gameDir,"sav"));

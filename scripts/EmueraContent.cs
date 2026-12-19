@@ -6484,6 +6484,29 @@ public partial class EmueraContent : Control
 		return output.ToString();
 	}
 
+	static string UniqueCommand(IEnumerable<(string text,string code)> choices, string code)
+	{
+		string match = null;
+		foreach (var choice in choices)
+		{
+			if (choice.code != code) continue;
+			if (match != null || string.IsNullOrWhiteSpace(choice.text)) return null;
+			match = choice.text;
+		}
+		return match;
+	}
+
+	static string TranslateReader(string original, Dictionary<string,string> words)
+	{
+		var text = original.Trim();
+		if (words.TryGetValue(text, out var exact)) return original + "  →  " + exact;
+		var number = System.Text.RegularExpressions.Regex.Match(text, "[0-9]+");
+		if (!number.Success || number.NextMatch().Success) return original;
+		var pattern = text.Remove(number.Index, number.Length).Insert(number.Index, "{n}");
+		return words.TryGetValue(pattern, out var translated) && translated.Contains("{n}")
+			? original + "  →  " + translated.Replace("{n}", number.Value) : original;
+	}
+
 	static bool ReaderPair(string pair, out string label, out string value)
 	{
 		int split = pair.IndexOf('=');
@@ -6517,13 +6540,34 @@ public partial class EmueraContent : Control
 		string path = "user://reader-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(folder))) + ".cfg";
 		prefs.Load(path);
 		var words = new Dictionary<string,string>();
+		var interactive = new CheckButton { Text = MultiLanguage.Get("Reader.Active", "Confirm active commands") };
+		box.AddChild(interactive);
+		interactive.Visible = glossary.Visible = tools.Visible = shortcuts.Visible = !FirstWindow.PlainSession;
+		if (!FirstWindow.PlainSession)
+		{
+			interactive.ButtonPressed = prefs.GetValue("mode", "active", false).AsBool();
+			glossary.ButtonPressed = prefs.GetValue("mode", "translate", false).AsBool();
+		}
+		void SaveModes()
+		{
+			if (FirstWindow.PlainSession) return;
+			prefs.SetValue("mode", "active", interactive.ButtonPressed);
+			prefs.SetValue("mode", "translate", glossary.ButtonPressed);
+			if (prefs.Save(path) != Error.Ok) dialog.Title = MultiLanguage.Get("Reader.Error", "Could not save");
+		}
+		interactive.Toggled += _ => SaveModes();
+		glossary.Toggled += _ => SaveModes();
+		string[] bilingual = null;
 		void RefreshReader()
 		{
-			body.Text = ReaderLines(lines, search.Text.Trim(), glossary.ButtonPressed ? words : null);
+			if (glossary.ButtonPressed && bilingual == null)
+				bilingual = lines.ConvertAll(line => TranslateReader(line, words)).ToArray();
+			body.Text = ReaderLines(glossary.ButtonPressed ? (IEnumerable<string>)bilingual : lines, search.Text.Trim(), null);
 			if (search.Text.Length == 0) body.ScrollVertical = body.GetLineCount();
 		}
 		void RefreshTools()
 		{
+			bilingual = null;
 			words.Clear();
 			foreach (var child in shortcuts.GetChildren()) { shortcuts.RemoveChild(child); child.QueueFree(); }
 			foreach (string section in new[] { "terms", "keys" })
@@ -6534,7 +6578,34 @@ public partial class EmueraContent : Control
 				else if (shortcuts.GetChildCount() < 8)
 				{
 					var button = new Button { Text = label, TooltipText = value, CustomMinimumSize = new Vector2(48,44) };
-					button.Pressed += () => DisplayServer.ClipboardSet(value);
+					button.Pressed += () =>
+					{
+						if (FirstWindow.PlainSession) return;
+						if (!interactive.ButtonPressed) { DisplayServer.ClipboardSet(value); return; }
+						string ResolveAction(out long generation)
+						{
+							generation = lastButtonGeneration;
+							var groups = CollectCurrentGenerationQuickButtonGroups();
+							if (GlobalStatic.Console?.IsWaitingInputSomething != true || generation != lastButtonGeneration) return null;
+							var choices = new List<(string text, string code)>();
+							foreach (var group in groups)
+							foreach (var candidate in group.Item2) choices.Add((candidate.Item1,candidate.Item3));
+							return UniqueCommand(choices, value);
+						}
+						var original = ResolveAction(out var expected);
+						var revision = displayRevision;
+						if (string.IsNullOrEmpty(original)) { dialog.Title = MultiLanguage.Get("Reader.Inactive", "Command unavailable"); return; }
+						var confirm = new ConfirmationDialog { Title = label, DialogText = original + "  [" + value + "]" };
+						dialog.AddChild(confirm);
+						confirm.VisibilityChanged += () => { if (!confirm.Visible) confirm.QueueFree(); };
+						confirm.Confirmed += () =>
+						{
+							if (revision != displayRevision || ResolveAction(out var current) != original || current != expected || !interactive.ButtonPressed) return;
+							dialog.Hide();
+							SubmitQuickButtonInput(value, current);
+						};
+						confirm.PopupCentered();
+					};
 					shortcuts.AddChild(button);
 				}
 			}
@@ -6552,6 +6623,20 @@ public partial class EmueraContent : Control
 				layout.AddChild(new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Text = section == "terms" ? MultiLanguage.Get("Reader.TermHint", "Original=Translation") : MultiLanguage.Get("Reader.KeyHint", "Label=Command") });
 				var input = new TextEdit { SizeFlagsVertical = SizeFlags.ExpandFill, Text = prefs.GetValue(section,"rows","").AsString() };
 				layout.AddChild(input);
+				if (section == "terms")
+				{
+					var paste = new Button { Text = MultiLanguage.Get("Reader.Import", "Import clipboard") };
+					layout.AddChild(paste);
+					paste.Pressed += () =>
+					{
+						var pack = DisplayServer.ClipboardGet();
+						if (string.IsNullOrEmpty(pack) || pack.Length > 1000000) return;
+						var merged = new System.Text.StringBuilder(input.Text);
+						foreach (var row in pack.Split('\n'))
+							if (ReaderPair(row, out var term, out var target)) merged.Append('\n').Append(term).Append('=').Append(target);
+						input.Text = merged.ToString();
+					};
+				}
 				editor.Confirmed += () => {
 					prefs.SetValue(section,"rows",input.Text);
 					if (prefs.Save(path) != Error.Ok) dialog.Title = MultiLanguage.Get("Reader.Error", "Changes only available this session");

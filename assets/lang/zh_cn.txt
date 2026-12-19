@@ -223,7 +223,7 @@ Reader.Glossary=显示离线词典
 Reader.Terms=词典
 Reader.Keys=复制快捷键
 Reader.TermHint=每行填写原文=译文
-Reader.KeyHint=名称=命令，最多8条，仅复制
+Reader.KeyHint=名称=命令。默认复制；开启发送后请确认游戏选项。
 Reader.Error=无法保存
 Library.Create=新建备份
 Library.Restore=恢复所选备份
@@ -231,3 +231,10 @@ Library.Replace=先备份当前存档，再替换同名文件？
 Library.Restored=已恢复
 Library.Created=备份成功
 Library.SaveFailure=操作失败，请先检查备份。
+Appearance.Theme=主题
+Appearance.Night=午夜
+Appearance.Warm=琥珀
+Appearance.Jade=翡翠
+Reader.Active=确认后发送当前可用命令
+Reader.Inactive=命令不可用
+Reader.Import=从剪贴板追加

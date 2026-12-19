@@ -122,16 +122,39 @@ public static class GEmueraTheme
 		}
 
 	// ---- Colors (dark modern) ----
-	public static readonly Color Background = new Color("#10141E");
-	public static readonly Color Surface = new Color("#192133");
-	public static readonly Color SurfaceRaised = new Color("#222D44");
-	public static readonly Color Border = new Color("#35415A");
-	public static readonly Color BorderStrong = new Color("#516282");
-	public static readonly Color TextPrimary = new Color("#EDF0FA");
-	public static readonly Color TextSecondary = new Color("#BFC9DE");
-	public static readonly Color TextDim = new Color("#A2B0CB");
-	public static readonly Color Accent = new Color("#87A5FF");
-	public static readonly Color AccentAlt = new Color("#9B6CFF");
+	const string PaletteFile = "user://appearance.cfg";
+	public static int Palette { get; private set; } = ReadPalette();
+	static int ReadPalette()
+	{
+		using var cfg = new ConfigFile();
+		return cfg.Load(PaletteFile) == Error.Ok ? System.Math.Clamp(cfg.GetValue("ui", "palette", 0).AsInt32(), 0, 3) : 0;
+	}
+	public static bool ChoosePalette(int selected)
+	{
+		if (selected < 0 || selected > 3) return false;
+		using var cfg = new ConfigFile();
+		cfg.SetValue("ui", "palette", selected);
+		if (cfg.Save(PaletteFile) != Error.Ok) return false;
+		Palette = selected;
+		_loadedTheme = null;
+		return true;
+	}
+	public static Color Background => colors[Palette][0];
+	public static Color Surface => colors[Palette][1];
+	public static Color SurfaceRaised => colors[Palette][2];
+	public static Color Border => colors[Palette][3];
+	public static Color BorderStrong => colors[Palette][4];
+	public static Color TextPrimary => colors[Palette][5];
+	public static Color TextSecondary => colors[Palette][6];
+	public static Color TextDim => colors[Palette][7];
+	public static Color Accent => colors[Palette][8];
+	public static Color AccentAlt => colors[Palette][9];
+	static readonly Color[][] colors = {
+		new Color[] { new Color("#10141E"), new Color("#192133"), new Color("#222D44"), new Color("#35415A"), new Color("#516282"), new Color("#EDF0FA"), new Color("#BFC9DE"), new Color("#A2B0CB"), new Color("#87A5FF"), new Color("#9B6CFF") },
+		new Color[] { new Color("#000000"), new Color("#0A0A0A"), new Color("#171717"), new Color("#373737"), new Color("#626262"), new Color("#FFFFFF"), new Color("#DEDEDE"), new Color("#BABABA"), new Color("#89D7FF"), new Color("#A690FF") },
+		new Color[] { new Color("#211812"), new Color("#30231B"), new Color("#413025"), new Color("#614936"), new Color("#957154"), new Color("#FFF0DA"), new Color("#EBD5BD"), new Color("#D5BBA1"), new Color("#FFB675"), new Color("#FF927F") },
+		new Color[] { new Color("#091A18"), new Color("#102C28"), new Color("#193C35"), new Color("#31584E"), new Color("#527F72"), new Color("#E7FFF5"), new Color("#C3E8DD"), new Color("#A0CFC1"), new Color("#69E4C4"), new Color("#88BFFF") },
+	};
 	public static readonly Color Success = new Color("#4ADE80");
 	public static readonly Color Danger = new Color("#F87171");
 	public static readonly Color DisabledBg = new Color("#3A3F4A");

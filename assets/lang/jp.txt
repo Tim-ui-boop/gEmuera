@@ -224,7 +224,7 @@ Reader.Glossary=辞書を表示
 Reader.Terms=辞書
 Reader.Keys=コピー用ボタン
 Reader.TermHint=原文=訳文（1行ずつ）
-Reader.KeyHint=名前=コマンド（最大8件、コピーのみ）
+Reader.KeyHint=名前=コマンド。通常はコピー。送信モードではゲームの選択肢を確認してください。
 Reader.Error=保存できませんでした
 Library.Create=新規バックアップ
 Library.Restore=選択したデータを復元
@@ -232,3 +232,10 @@ Library.Replace=現在のセーブをバックアップし、同名ファイル�
 Library.Restored=復元しました
 Library.Created=バックアップしました
 Library.SaveFailure=失敗しました。プレイ前にバックアップを確認してください。
+Appearance.Theme=テーマ
+Appearance.Night=夜
+Appearance.Warm=琥珀
+Appearance.Jade=翡翠
+Reader.Active=有効なコマンドを確認して送信
+Reader.Inactive=コマンドは利用できません
+Reader.Import=クリップボードから追加
