@@ -188,7 +188,16 @@ namespace gEmuera.LegacyRunner
                     ResetSettlement();
                     _report.AddTimeline("input_submitted",
                         "index=" + tick.InputIndex + " mouse=" + tick.Input.MouseButton + " value=" + EscapeTimelineValue(tick.Input.Value));
-                    global::EmueraThread.instance.Input(tick.Input.Value, tick.Input.FromButton, tick.Input.Skip, tick.Input.MouseButton);
+                    if (!string.IsNullOrEmpty(tick.Input.ReaderBinding))
+                    {
+                        if (global::EmueraContent.instance?.ReplayReaderChoice(tick.Input.ReaderBinding, tick.Input.Value) != true)
+                        {
+                            Fail("reader_binding_rejected", tick.Input.ReaderBinding, 73);
+                            return;
+                        }
+                        Godot.GD.Print("Reader submitted: " + tick.Input.ReaderBinding);
+                    }
+                    else global::EmueraThread.instance.Input(tick.Input.Value, tick.Input.FromButton, tick.Input.Skip, tick.Input.MouseButton);
                     break;
                 case LegacyReplayTickKind.Advanced:
                     ResetSettlement();

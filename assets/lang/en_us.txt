@@ -282,7 +282,7 @@ Reader.Glossary=Show offline glossary
 Reader.Terms=Glossary
 Reader.Keys=Copy shortcuts
 Reader.TermHint=One exact line per entry: Original=Translation. Example: 移動=Travel
-Reader.KeyHint=Label=Command, up to eight. Copies by default. When enabled, confirm the original game choice before sending.
+Reader.KeyHint=One per line in grid order, up to 8. Go=@Travel follows the exact caption; Go=7 uses a fixed code. Choose columns below.
 Reader.Error=Could not save reader settings.
 Library.Create=New backup
 Library.Restore=Restore selected

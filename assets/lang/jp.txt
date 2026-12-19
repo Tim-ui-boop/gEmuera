@@ -224,7 +224,7 @@ Reader.Glossary=辞書を表示
 Reader.Terms=辞書
 Reader.Keys=コピー用ボタン
 Reader.TermHint=原文=訳文（1行ずつ）
-Reader.KeyHint=名前=コマンド。通常はコピー。送信モードではゲームの選択肢を確認してください。
+Reader.KeyHint=最大8行、行順に配置。移動=@Travel または 移動=7。列数を選択。
 Reader.Error=保存できませんでした
 Library.Create=新規バックアップ
 Library.Restore=選択したデータを復元

@@ -13,6 +13,7 @@ namespace gEmuera.LegacyRunner
 		public bool Skip { get; set; }
 		public int MouseButton { get; set; }
 		public int WaitTimeoutMs { get; set; } = 15000;
+		public string ReaderBinding { get; set; } = "";
 		public string ExpectedInputType { get; set; } = "";
 		public int? ExpectedButtonGeneration { get; set; }
 	}

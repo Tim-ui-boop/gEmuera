@@ -6515,6 +6515,47 @@ public partial class EmueraContent : Control
 		return label.Length > 0 && value.Length > 0;
 	}
 
+	static string CaptionCode(IEnumerable<(string text,string code)> choices, string caption)
+	{
+		string result = null;
+		foreach (var item in choices)
+		{
+			if (item.text != caption) continue;
+			if (result != null || string.IsNullOrEmpty(item.code)) return null;
+			result = item.code;
+		}
+		return result;
+	}
+	static bool ShortcutAllowed(bool confirmed, bool bypass, long expected, long current, int revision, int live) =>
+		confirmed && !bypass && expected == current && revision == live;
+
+	(string text,string code,long generation,int revision) ReadShortcut(string binding)
+	{
+		var choices = new List<(string text,string code)>();
+		if (GlobalStatic.Console?.IsWaitingInputSomething != true || FirstWindow.PlainSession) return default;
+		foreach (var group in CollectCurrentGenerationQuickButtonGroups())
+		foreach (var item in group.buttons) choices.Add((item.text,item.code));
+		string code = binding.StartsWith("@",StringComparison.Ordinal) ? CaptionCode(choices,binding.Substring(1)) : binding;
+		if (string.IsNullOrEmpty(code)) return default;
+		return (UniqueCommand(choices,code), code, lastButtonGeneration, displayRevision);
+	}
+	bool SendShortcut(string binding, (string text,string code,long generation,int revision) preview, bool confirmed)
+	{
+		var now = ReadShortcut(binding);
+		if (string.IsNullOrEmpty(now.text) || now.text != preview.text || now.code != preview.code ||
+			!ShortcutAllowed(confirmed, FirstWindow.PlainSession,preview.generation,now.generation,preview.revision,now.revision)) return false;
+		SubmitQuickButtonInput(now.code,now.generation);
+		return true;
+	}
+	internal bool ReplayReaderChoice(string binding,string expected)
+	{
+		var preview = ReadShortcut(binding);
+		if (preview.code != expected || SendShortcut(binding,preview,false)) return false;
+		var stale = preview;
+		stale.revision--;
+		return !SendShortcut(binding,stale,true) && SendShortcut(binding,preview,true);
+	}
+
 	void OpenReader()
 	{
 		var history = GlobalStatic.Console?.GetDisplayLinesSnapshotForuEmuera();
@@ -6533,12 +6574,13 @@ public partial class EmueraContent : Control
 		box.AddChild(glossary);
 		var tools = new HFlowContainer();
 		box.AddChild(tools);
-		var shortcuts = new HFlowContainer();
+		var shortcuts = new GridContainer();
 		box.AddChild(shortcuts);
 		var prefs = new ConfigFile();
 		var folder = FirstWindow.SelectedGamePath ?? "";
 		string path = "user://reader-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(folder))) + ".cfg";
 		prefs.Load(path);
+		shortcuts.Columns = Math.Clamp(prefs.GetValue("keys","columns",2).AsInt32(),1,4);
 		var words = new Dictionary<string,string>();
 		var interactive = new CheckButton { Text = MultiLanguage.Get("Reader.Active", "Confirm active commands") };
 		box.AddChild(interactive);
@@ -6577,32 +6619,21 @@ public partial class EmueraContent : Control
 				if (section == "terms") words[label] = value;
 				else if (shortcuts.GetChildCount() < 8)
 				{
-					var button = new Button { Text = label, TooltipText = value, CustomMinimumSize = new Vector2(48,44) };
+					var button = new Button { Text = label, TooltipText = value, ClipText = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(48,44) };
 					button.Pressed += () =>
 					{
 						if (FirstWindow.PlainSession) return;
-						if (!interactive.ButtonPressed) { DisplayServer.ClipboardSet(value); return; }
-						string ResolveAction(out long generation)
-						{
-							generation = lastButtonGeneration;
-							var groups = CollectCurrentGenerationQuickButtonGroups();
-							if (GlobalStatic.Console?.IsWaitingInputSomething != true || generation != lastButtonGeneration) return null;
-							var choices = new List<(string text, string code)>();
-							foreach (var group in groups)
-							foreach (var candidate in group.Item2) choices.Add((candidate.Item1,candidate.Item3));
-							return UniqueCommand(choices, value);
-						}
-						var original = ResolveAction(out var expected);
-						var revision = displayRevision;
-						if (string.IsNullOrEmpty(original)) { dialog.Title = MultiLanguage.Get("Reader.Inactive", "Command unavailable"); return; }
-						var confirm = new ConfirmationDialog { Title = label, DialogText = original + "  [" + value + "]" };
+						if (!interactive.ButtonPressed && !value.StartsWith("@",StringComparison.Ordinal)) { DisplayServer.ClipboardSet(value); return; }
+						var preview = ReadShortcut(value);
+						if (string.IsNullOrEmpty(preview.text)) { dialog.Title = MultiLanguage.Get("Reader.Inactive", "Unavailable"); return; }
+						if (!interactive.ButtonPressed) { DisplayServer.ClipboardSet(preview.code); return; }
+						var confirm = new ConfirmationDialog { Title = label, DialogText = preview.text + "  [" + preview.code + "]" };
 						dialog.AddChild(confirm);
 						confirm.VisibilityChanged += () => { if (!confirm.Visible) confirm.QueueFree(); };
 						confirm.Confirmed += () =>
 						{
-							if (revision != displayRevision || ResolveAction(out var current) != original || current != expected || !interactive.ButtonPressed) return;
-							dialog.Hide();
-							SubmitQuickButtonInput(value, current);
+							if (SendShortcut(value, preview, interactive.ButtonPressed)) dialog.Hide();
+							else dialog.Title = MultiLanguage.Get("Reader.Inactive", "Unavailable");
 						};
 						confirm.PopupCentered();
 					};
@@ -6623,6 +6654,11 @@ public partial class EmueraContent : Control
 				layout.AddChild(new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Text = section == "terms" ? MultiLanguage.Get("Reader.TermHint", "Original=Translation") : MultiLanguage.Get("Reader.KeyHint", "Label=Command") });
 				var input = new TextEdit { SizeFlagsVertical = SizeFlags.ExpandFill, Text = prefs.GetValue(section,"rows","").AsString() };
 				layout.AddChild(input);
+				var columns = new OptionButton();
+				layout.AddChild(columns);
+				columns.Visible = section == "keys";
+				for (int n=1; n<=4; n++) columns.AddItem(n + " × " + ((8+n-1)/n));
+				columns.Select(shortcuts.Columns-1);
 				if (section == "terms")
 				{
 					var paste = new Button { Text = MultiLanguage.Get("Reader.Import", "Import clipboard") };
@@ -6638,6 +6674,11 @@ public partial class EmueraContent : Control
 					};
 				}
 				editor.Confirmed += () => {
+					if (section == "keys")
+					{
+						shortcuts.Columns = columns.Selected + 1;
+						prefs.SetValue("keys","columns",shortcuts.Columns);
+					}
 					prefs.SetValue(section,"rows",input.Text);
 					if (prefs.Save(path) != Error.Ok) dialog.Title = MultiLanguage.Get("Reader.Error", "Changes only available this session");
 					RefreshTools();

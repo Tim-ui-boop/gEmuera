@@ -249,7 +249,7 @@ jobs:
                   out=base/backend
                   out.mkdir()
                   cfg=json.loads(Path('tools/legacy-runner/fixtures/display-smoke.json').read_text())
-                  cfg.update(gameRoot=str(game),outputDirectory=str(out),displayBackend=backend,captureScreenshot=False,inputs=[dict(value='7',expectedInputType='IntValue'),dict(value='rest',expectedInputType='StrValue')])
+                  cfg.update(gameRoot=str(game),outputDirectory=str(out),displayBackend=backend,captureScreenshot=False,inputs=[dict(value='7',readerBinding='@Travel',expectedInputType='IntValue'),dict(value='rest',readerBinding='@Rest',expectedInputType='StrValue')])
                   path=base/'config.json'
                   path.write_text(json.dumps(cfg))
                   subprocess.run([os.environ['GODOT_BIN'],'--headless','--path','.','--scene','res://tools/legacy-runner/legacy_runner.tscn','--','--m0-runner-config='+str(path)],check=True,timeout=90)

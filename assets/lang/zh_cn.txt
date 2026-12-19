@@ -223,7 +223,7 @@ Reader.Glossary=显示离线词典
 Reader.Terms=词典
 Reader.Keys=复制快捷键
 Reader.TermHint=每行填写原文=译文
-Reader.KeyHint=名称=命令。默认复制；开启发送后请确认游戏选项。
+Reader.KeyHint=按行排列，最多8个。移动=@Travel 或 移动=7。选择列数。
 Reader.Error=无法保存
 Library.Create=新建备份
 Library.Restore=恢复所选备份

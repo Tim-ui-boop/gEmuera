@@ -103,8 +103,11 @@ private static List<KeyValuePair<string, string>> baselineFiles(string dir, stri
 
 ''' + section('FirstWindow.ModernLayout','static string CopySaves(', 'void OnGameSearchTextChanged') + '''
 ''' + section('Panels/OptionWindow','static bool SettingMatches(', 'VBoxContainer CreateGroup(') + '''
-''' + section('EmueraContent','static string ReaderLines(', 'void OpenReader()') + '''
+''' + section('EmueraContent','static string ReaderLines(', '(string text,string code,long generation,int revision) ReadShortcut(') + '''
  static void Main(){
+ Require(CaptionCode(new[]{("Travel","7")},"Travel")=="7" && CaptionCode(new[]{("Travel","9")},"Travel")=="9" && CaptionCode(new[]{("Travel","9"),("Travel","7")},"Travel")==null,"dynamic caption");
+ Require(ShortcutAllowed(true,false,1,1,2,2) && !ShortcutAllowed(false,false,1,1,2,2) && !ShortcutAllowed(true,true,1,1,2,2) && !ShortcutAllowed(true,false,1,2,2,2) && !ShortcutAllowed(true,false,1,1,2,3),"stale or bypass");
+ Console.WriteLine("PASS dynamic captions, confirmation, bypass and stale generation/revision");
  Require(UniqueCommand(new[]{("Travel","1"), ("Rest","2")},"1")=="Travel" && UniqueCommand(new[]{("Travel","1"),("Discard","1")},"1")==null && UniqueCommand(new[]{("Rest","2")},"1")==null,"active commands");
  Console.WriteLine("PASS unique, ambiguous and missing command binding");
  var originals=new[]{"移動","Rest"};var dictionary=new Dictionary<string,string>{{"移動","Travel"}};
