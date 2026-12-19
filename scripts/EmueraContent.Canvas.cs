@@ -993,7 +993,7 @@ public partial class EmueraContent
 				continue;
 			if (IsCanvasImageOverlayVisibleOrNear(overlay))
 			{
-				NotifyAnimationMotion();
+				NotifyVisibleAnimation(overlay.Node);
 				UpdateCanvasImageOverlayAnimationFrame(overlay);
 			}
 		}

@@ -343,7 +343,25 @@ public partial class EmueraContent : Control
 	// Pending bottom-scroll retry state. Console output often arrives across
 	// multiple frames, so bottom snapping waits for layout height to stabilize.
 	bool visibleBackgroundAnimation;
+	internal void NotifyVisibleAnimation(Control node)
+	{
+		if (!node.IsVisibleInTree()) return;
+		var rect = node.GetGlobalRect().Abs();
+		var viewport = scrollContainer != null && scrollContainer.IsAncestorOf(node)
+			? scrollContainer.GetGlobalRect() : GetViewport().GetVisibleRect();
+		NotifyAnimationBounds(rect.Position.X, rect.Position.Y, rect.Size.X, rect.Size.Y,
+			viewport.Position.X, viewport.Position.Y, viewport.Size.X, viewport.Size.Y);
+	}
+
 	bool animationPulse;
+	void NotifyAnimationBounds(float x, float y, float width, float height,
+		float left, float top, float viewWidth, float viewHeight)
+	{
+		if (width > 0 && height > 0 && viewWidth > 0 && viewHeight > 0
+			&& x < left + viewWidth && x + width > left
+			&& y < top + viewHeight && y + height > top)
+			NotifyAnimationMotion();
+	}
 	internal void NotifyAnimationMotion() => animationPulse = true;
 
 	internal bool ConsumeVisualMotion()

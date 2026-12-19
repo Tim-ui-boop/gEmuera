@@ -293,8 +293,8 @@ public partial class EmueraImage : Control
 			return;
 		}
 
-		if (animatedWebpFrames.FrameCount > 1 && IsVisibleInTree())
-			EmueraContent.instance?.NotifyAnimationMotion();
+		if (animatedWebpFrames.FrameCount > 1)
+			EmueraContent.instance?.NotifyVisibleAnimation(this);
 		animatedWebpFrameElapsed += delta;
 		// 一帧内最多跳过 8 帧，避免窗口恢复后用长时间积累做无界循环；下一帧会继续追赶。
 		for (int advances = 0; advances < 8 && animatedWebpFrameElapsed >= frameDuration; advances++)
