@@ -276,6 +276,7 @@ public partial class EmueraMain : Node
 		var content = EmueraContent.instance;
 		#if GODOT_ANDROID
 		bool quiet = console != null && console.IsWaitingInputSomething && !hadUiWork
+			&& content != null && !content.ConsumeVisualMotion()
 			&& !GenericUtils.HasPendingUIWork && EmueraGpuRenderComponent.QueuedWorkCount == 0
 			&& EmueraTextRenderComponent.QueuedWorkCount == 0;
 		quietSeconds = quiet ? quietSeconds + delta : 0;

@@ -342,6 +342,18 @@ public partial class EmueraContent : Control
 
 	// Pending bottom-scroll retry state. Console output often arrives across
 	// multiple frames, so bottom snapping waits for layout height to stabilize.
+	bool visibleBackgroundAnimation;
+	bool animationPulse;
+	internal void NotifyAnimationMotion() => animationPulse = true;
+
+	internal bool ConsumeVisualMotion()
+	{
+		bool active = contentDragActive || contentInertiaActive || pendingScroll
+			|| visibleBackgroundAnimation || animationPulse;
+		animationPulse = false;
+		return active;
+	}
+
 	bool pendingScroll = false;
 	int pendingScrollInteractionSerial = 0;
 	int pendingScrollLastMax = int.MinValue;
@@ -6793,9 +6805,13 @@ public partial class EmueraContent : Control
 	void RefreshCbgAnimationPauseState()
 	{
 		if (renderedCbgLayers.Count == 0 || cbgNodes.Count == 0 || cbgContainer == null)
+		{
+			visibleBackgroundAnimation = false;
 			return;
+		}
 		var viewRect = cbgContainer.GetGlobalRect();
 		if (!cbgVisibilityDirty && viewRect == lastCbgViewRect) return;
+		visibleBackgroundAnimation = false;
 		cbgVisibilityDirty = false;
 		lastCbgViewRect = viewRect;
 		int count = System.Math.Min(renderedCbgLayers.Count, cbgNodes.Count);
@@ -6809,6 +6825,7 @@ public partial class EmueraContent : Control
 			bool visible = nodeRect.Intersects(viewRect);
 			if (sprite is MinorShift.Emuera.Content.SpriteAnime anime)
 			{
+				visibleBackgroundAnimation |= visible;
 				if (visible)
 					anime.ResumeAnimation();
 				else

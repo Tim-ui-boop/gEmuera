@@ -992,7 +992,10 @@ public partial class EmueraContent
 			if (ResolveCanvasImageSprite(overlay.Image, IsCanvasButtonVisuallySelected(overlay.Button)) is not SpriteAnime)
 				continue;
 			if (IsCanvasImageOverlayVisibleOrNear(overlay))
+			{
+				NotifyAnimationMotion();
 				UpdateCanvasImageOverlayAnimationFrame(overlay);
+			}
 		}
 	}
 
