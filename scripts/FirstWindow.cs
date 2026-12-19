@@ -1646,6 +1646,7 @@ public partial class FirstWindow : Control
 
 	void LaunchGameEntry(LauncherGameEntry entry, bool bypass = false)
 	{
+		if (saveOperation) return;
 		CommitCompatPackEdit();
 		SetSelectedGamePath(entry.GameRoot, GetSelectedCoreProfileName(entry));
 		BypassOnce = bypass;

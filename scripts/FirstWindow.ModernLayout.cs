@@ -14,6 +14,8 @@ public partial class FirstWindow
 	VBoxContainer gamesListPane;
 	PanelContainer gameDetailCard;
 	LineEdit gameSearchEdit;
+	TextureRect detailCover;
+	Button backupsButton;
 	Label detailGameTitleLabel;
 	Label detailGamePathLabel;
 	Label detailRouteBadgeLabel;
@@ -263,6 +265,8 @@ public partial class FirstWindow
 		detailGameTitleLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 		detailGameTitleLabel.AddThemeFontSizeOverride("font_size", 20);
 		detailGameTitleLabel.AddThemeColorOverride("font_color", GEmueraTheme.TextPrimary);
+		detailCover = new TextureRect { Visible = false, CustomMinimumSize = new Vector2(144, 104), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered };
+		detailBox.AddChild(detailCover);
 		detailBox.AddChild(detailGameTitleLabel);
 
 		detailGamePathLabel = new Label();
@@ -286,6 +290,9 @@ public partial class FirstWindow
 		detailPacksBadgeLabel.Visible = false;
 		badgeRow.AddChild(detailPacksBadgeLabel);
 
+		backupsButton = new Button { Text = MultiLanguage.Get("Library.Backups", "Back up saves"), CustomMinimumSize = new Vector2(0, 48), Disabled = true };
+		backupsButton.Pressed += ShowSaveBackups;
+		detailBox.AddChild(backupsButton);
 		markFavorite = new Button { CustomMinimumSize = new Vector2(0, 48), Disabled = true };
 		markFavorite.Pressed += ToggleStar;
 		detailBox.AddChild(markFavorite);
@@ -378,11 +385,17 @@ public partial class FirstWindow
 
 		if (markFavorite == null || !GodotObject.IsInstanceValid(markFavorite)) return;
 		launchOptions.Disabled = markFavorite.Disabled = entry == null;
+		if (backupsButton != null)
+		{
+			backupsButton.Disabled = entry == null;
+			backupsButton.Text = MultiLanguage.Get("Library.Backups", "Back up saves");
+		}
 		markFavorite.Text = entry != null && stars.Contains(entry.GameRoot)
 			? MultiLanguage.Get("FirstWindow.Unstar", "Remove from favorites")
 			: MultiLanguage.Get("FirstWindow.Star", "Add to favorites");
 		if (entry == null)
 		{
+			detailCover.Visible = false;
 			detailGameTitleLabel.Text = MultiLanguage.Get("FirstWindow.SelectGamePrompt", "Select a game");
 			detailGamePathLabel.Text = MultiLanguage.Get("FirstWindow.SelectGameHint",
 				"Pick a game from the list or tap Browse to add a folder.");
@@ -393,6 +406,7 @@ public partial class FirstWindow
 
 		detailGameTitleLabel.Text = LibraryTitle(entry);
 		detailGamePathLabel.Text = entry.GameRoot;
+		try { UpdateGameCover(entry.GameRoot); } catch (Exception) { detailCover.Visible = false; }
 
 		string effectiveProfile = GetSelectedCoreProfileName(entry);
 		detailRouteBadgeLabel.Text = string.Format(
@@ -450,6 +464,142 @@ public partial class FirstWindow
 		}
 		if (gamesListPane != null)
 			gamesListPane.SizeFlagsStretchRatio = isPortrait ? 1.0f : 1.45f;
+	}
+
+	void UpdateGameCover(string gameRoot)
+	{
+		if (detailCover == null) return;
+		detailCover.Visible = false;
+		detailCover.Texture = null;
+		foreach (string candidate in new[] { "cover.png", "cover.jpg", "cover.webp", "resources/cover.png", "resources/cover.jpg", "resources/cover.webp", "resources/main.jpg" })
+		{
+			string path = Path.Combine(gameRoot, candidate);
+			if (!File.Exists(path)) continue;
+			if (new FileInfo(path).LinkTarget != null || new FileInfo(path).Length > 4194304) continue;
+			using var image = new Godot.Image();
+			if (image.Load(path) == Error.Ok && CoverSize(image.GetWidth(),image.GetHeight())) { double scale = Math.Min(1.0,640.0 / Math.Max(image.GetWidth(),image.GetHeight())); image.Resize(Math.Max(1,(int)(scale*image.GetWidth())), Math.Max(1,(int)(scale*image.GetHeight()))); detailCover.Texture = ImageTexture.CreateFromImage(image); detailCover.Visible = true; return; }
+		}
+	}
+
+	void ShowSaveBackups()
+	{
+		if (saveOperation) return;
+		if (!TryGetSelectedGameEntry(out var game)) return;
+		string root = game.GameRoot, store = Path.Combine(OS.GetUserDataDir(), "backups");
+		var window = new AcceptDialog { Title = LibraryTitle(game) };
+		var box = new VBoxContainer();
+		window.AddChild(box);
+		var list = new ItemList { CustomMinimumSize = new Vector2(240,150), SizeFlagsVertical = SizeFlags.ExpandFill };
+		var create = new Button { Text = MultiLanguage.Get("Library.Create", "New backup") };
+		var restore = new Button { Text = MultiLanguage.Get("Library.Restore", "Restore selected"), Disabled = true };
+		var info = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+		box.AddChild(list); box.AddChild(info); box.AddChild(create); box.AddChild(restore);
+		var snapshots = new List<string>();
+		void Refresh()
+		{
+			list.Clear(); snapshots.Clear(); restore.Disabled = true;
+			snapshots.AddRange(Snapshots(root, store));
+			foreach (var path in snapshots) list.AddItem(Path.GetFileName(path).Substring(0,15) + " UTC · " + Path.GetFileName(path).Substring(16,5));
+		}
+		list.ItemSelected += _ => restore.Disabled = false;
+		bool busy = false;
+		void Confirm(string source)
+		{
+			if (busy) return;
+			var confirm = new ConfirmationDialog { Title = LibraryTitle(game), DialogText = source == null ? MultiLanguage.Get("Library.BackupConfirm", "Create backup?") : Path.GetFileName(source).Substring(0,15) + " UTC\n" + MultiLanguage.Get("Library.Replace", "Back up current saves and replace matching files?") };
+			window.AddChild(confirm);
+			confirm.VisibilityChanged += () => { if (!confirm.Visible) confirm.QueueFree(); };
+			confirm.Confirmed += async () =>
+			{
+				busy = saveOperation = true; create.Disabled = true;
+				try
+				{
+					var result = await System.Threading.Tasks.Task.Run(() => source == null ? CopySaves(root,store) : RestoreSnapshot(root,store,source));
+					if (!GodotObject.IsInstanceValid(window)) return;
+					Refresh();
+					info.Text = source != null ? MultiLanguage.Get("Library.Restored", "Restored") : result == null ? MultiLanguage.Get("Library.NoSaves", "No saves") : MultiLanguage.Get("Library.Created", "Backup created");
+				}
+				catch (Exception) { if (GodotObject.IsInstanceValid(info)) info.Text = MultiLanguage.Get("Library.SaveFailure", "Operation failed. Check snapshots before playing."); }
+				finally { busy = saveOperation = false; if (GodotObject.IsInstanceValid(create)) create.Disabled = false; }
+			};
+			confirm.PopupCentered();
+		}
+		create.Pressed += () => Confirm(null);
+		restore.Pressed += () => { var indices = list.GetSelectedItems(); if (indices.Length > 0) Confirm(snapshots[indices[0]]); };
+		window.VisibilityChanged += () => { if (!window.Visible) window.QueueFree(); };
+		AddChild(window);
+		try { Refresh(); } catch (Exception) { create.Disabled = true; info.Text = MultiLanguage.Get("Library.SaveFailure", "Cannot read backups"); }
+		window.PopupCenteredRatio(0.8f);
+	}
+	bool saveOperation;
+
+	static string CopySaves(string root, string store)
+	{
+		root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+		var id = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(root)));
+		var final = Path.Combine(store, id, DateTime.UtcNow.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N"));
+		var temp = final + ".partial";
+		if (File.Exists(root) || new DirectoryInfo(root).LinkTarget != null) return null;
+		int count = 0;
+		foreach (var dir in new[] { root, Path.Combine(root, "sav") })
+		{
+			if (!Directory.Exists(dir)) continue;
+			var info = new DirectoryInfo(dir);
+			info.Refresh();
+			if (info.LinkTarget != null) continue;
+			foreach (var file in info.EnumerateFiles())
+			{
+				if (!file.Extension.Equals(".sav", StringComparison.OrdinalIgnoreCase) || file.LinkTarget != null) continue;
+				var target = Path.Combine(temp, Path.GetRelativePath(root, file.FullName));
+				Directory.CreateDirectory(Path.GetDirectoryName(target));
+				File.Copy(file.FullName, target, false);
+				count++;
+			}
+		}
+		if (count == 0) return null;
+		Directory.Move(temp, final);
+		return final;
+	}
+
+	static bool CoverSize(int width, int height) => width > 0 && height > 0 && width <= 4096 && height <= 4096 && (long)width * height <= 8000000;
+	static List<string> Snapshots(string root, string store)
+	{
+		root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+		var parent = Path.Combine(store, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(root))));
+		var result = new List<string>();
+		if (!Directory.Exists(parent)) return result;
+		if (new DirectoryInfo(parent).LinkTarget != null || new DirectoryInfo(store).LinkTarget != null) throw new IOException();
+		foreach (var child in new DirectoryInfo(parent).EnumerateDirectories())
+			if (child.LinkTarget == null && System.Text.RegularExpressions.Regex.IsMatch(child.Name, "^[0-9]{8}-[0-9]{6}-[a-f0-9]{32}$")) result.Add(child.FullName);
+		result.Sort(StringComparer.Ordinal); result.Reverse(); return result;
+	}
+	static string RestoreSnapshot(string root, string store, string source)
+	{
+		if (!Snapshots(root,store).Contains(source) || !Directory.Exists(root) || new DirectoryInfo(root).LinkTarget != null) throw new IOException();
+		var files = new List<(string from,string to)>();
+		foreach (string sub in new[]{"","sav"})
+		{
+			var folder = new DirectoryInfo(Path.Combine(source,sub));
+			if (!folder.Exists) continue;
+			var target = Path.Combine(root,sub);
+			if (folder.LinkTarget != null || new DirectoryInfo(target).LinkTarget != null || File.Exists(target)) throw new IOException();
+			foreach (var item in folder.EnumerateFiles())
+			{
+				string dest = Path.Combine(target,item.Name);
+				if (!item.Extension.Equals(".sav",StringComparison.OrdinalIgnoreCase) || item.LinkTarget != null || new FileInfo(dest).LinkTarget != null || Directory.Exists(dest)) throw new IOException();
+				files.Add((item.FullName,dest));
+			}
+		}
+		if (files.Count == 0) throw new IOException();
+		var safety = CopySaves(root,store);
+		foreach (var pair in files)
+		{
+			Directory.CreateDirectory(Path.GetDirectoryName(pair.to));
+			var stage = pair.to + Guid.NewGuid().ToString("N") + ".partial";
+			File.Copy(pair.from,stage,false);
+			File.Move(stage,pair.to,true);
+		}
+		return safety;
 	}
 
 	static void PromoteRecent(List<string> roots, string path)

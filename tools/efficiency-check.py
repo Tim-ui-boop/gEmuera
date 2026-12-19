@@ -101,9 +101,34 @@ private static List<KeyValuePair<string, string>> baselineFiles(string dir, stri
     Console.WriteLine("PASS identical discovery order and lower median allocations");
  }
 
-''' + section('FirstWindow.ModernLayout','static void PromoteRecent(', 'void OnGameSearchTextChanged') + '''
+''' + section('FirstWindow.ModernLayout','static string CopySaves(', 'void OnGameSearchTextChanged') + '''
 ''' + section('Panels/OptionWindow','static bool SettingMatches(', 'VBoxContainer CreateGroup(') + '''
+''' + section('EmueraContent','static string ReaderLines(', 'void OpenReader()') + '''
  static void Main(){
+ var originals=new[]{"移動","Rest"};var dictionary=new Dictionary<string,string>{{"移動","Travel"}};
+ Require(ReaderLines(originals,"travel",dictionary).Trim()=="移動  →  Travel" && ReaderLines(originals,"travel",null)=="" && originals[0]=="移動","reader isolation");
+ Console.WriteLine("PASS reader translation isolation and case insensitive search");
+ var sandbox=Directory.CreateTempSubdirectory().FullName;
+ var gameDir=Path.Combine(sandbox,"game");var store=Path.Combine(sandbox,"store");Directory.CreateDirectory(Path.Combine(gameDir,"sav"));
+ Require(CopySaves(gameDir,store)==null,"empty");
+ File.WriteAllText(Path.Combine(gameDir,"one.sav"),"root");File.WriteAllText(Path.Combine(gameDir,"sav","one.sav"),"sub");File.WriteAllText(Path.Combine(gameDir,"a.erb"),"ignore");
+ var copy=CopySaves(gameDir,store);Require(copy!=CopySaves(gameDir,store) && File.ReadAllText(Path.Combine(copy,"sav","one.sav"))=="sub" && File.ReadAllText(Path.Combine(copy,"one.sav"))=="root" && !File.Exists(Path.Combine(copy,"a.erb")),"backup");
+ var other=Path.Combine(sandbox,"other","game");Directory.CreateDirectory(other);
+ File.WriteAllText(Path.Combine(other,"one.sav"),"different");
+ var secondCopy=CopySaves(other,store);
+ Require(secondCopy!=null && Path.GetDirectoryName(copy)!=Path.GetDirectoryName(secondCopy),"same-name isolation");
+ File.CreateSymbolicLink(Path.Combine(gameDir,"linked.sav"),Path.Combine(other,"one.sav"));
+ Directory.CreateSymbolicLink(Path.Combine(other,"sav"),gameDir);
+ Require(!File.Exists(Path.Combine(CopySaves(gameDir,store),"linked.sav")) && !Directory.Exists(Path.Combine(CopySaves(other,store),"sav")),"linked saves");
+ Require(File.ReadAllText(Path.Combine(gameDir,"one.sav"))=="root","unchanged");
+ Require(ReaderPair(" Rest = 1=2 ",out var caption,out var command) && caption=="Rest" && command=="1=2" && !ReaderPair("bad",out _,out _),"shortcut");
+ File.WriteAllText(Path.Combine(gameDir,"one.sav"),"new");
+ var safety=RestoreSnapshot(gameDir,store,copy);
+ Require(File.ReadAllText(Path.Combine(safety,"one.sav"))=="new" && File.ReadAllText(Path.Combine(gameDir,"one.sav"))=="root","restore");
+ try {RestoreSnapshot(gameDir,store,secondCopy);throw new Exception("foreign accepted");} catch(IOException){}
+ Require(!CoverSize(8192,8192) && CoverSize(640,480) && !CoverSize(0,5),"cover bounds");
+ Console.WriteLine("PASS restore, safety snapshot, foreign rejection and cover bounds");
+ Console.WriteLine("PASS isolated backups, symlink exclusions and shortcut parsing");
  Require(SettingMatches("Font Size"," SIZE ") && SettingMatches("表示倍率","倍率") && !SettingMatches("Input","volume"),"settings search");
  var namesFile=Path.Combine(Environment.CurrentDirectory,"names.json");
  SaveAlias(namesFile,"A","Original","  新 title  ");SaveAlias(namesFile,"B","Original","Second");

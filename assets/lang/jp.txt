@@ -213,3 +213,22 @@ Settings.None=一致する設定なし
 Library.Sort=並べ替え
 Library.Rename=表示名を変更
 Library.NameError=表示名を保存できません。
+Library.Backups=セーブ管理
+Library.BackupConfirm=ゲーム直下と sav 内の .sav をアプリ内にコピーしますか？
+Library.NoSaves=セーブがありません
+Library.BackupDone=保存先：
+Library.BackupError=バックアップに失敗しました
+Reader.Title=履歴
+Reader.Find=履歴を検索
+Reader.Glossary=辞書を表示
+Reader.Terms=辞書
+Reader.Keys=コピー用ボタン
+Reader.TermHint=原文=訳文（1行ずつ）
+Reader.KeyHint=名前=コマンド（最大8件、コピーのみ）
+Reader.Error=保存できませんでした
+Library.Create=新規バックアップ
+Library.Restore=選択したデータを復元
+Library.Replace=現在のセーブをバックアップし、同名ファイルを上書きしますか？
+Library.Restored=復元しました
+Library.Created=バックアップしました
+Library.SaveFailure=失敗しました。プレイ前にバックアップを確認してください。

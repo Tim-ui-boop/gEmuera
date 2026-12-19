@@ -224,6 +224,7 @@ public partial class EmueraContent : Control
 		if (quickRehomeTileEntry?.Button != null)
 			quickRehomeTileEntry.Button.Disabled = !IsQuickFloatingOverlayActive;
 
+		AddMenuTile("res://assets/icons/menu_save_log.svg", "Reader.Title", "Reader", OpenReader, isToggle: false);
 		AddMenuTile("res://assets/icons/menu_save_log.svg", "EmueraContent.SaveLog", "Save Log", OnSaveLogPressed, isToggle: false);
 		AddMenuTile("res://assets/icons/Title.svg", "EmueraContent.GotoTitle", "Title", OnGotoTitlePressed, isToggle: false);
 		AddMenuTile("res://assets/icons/restart.svg", "EmueraContent.Restart", "Reload", OnRestartPressed, isToggle: false);

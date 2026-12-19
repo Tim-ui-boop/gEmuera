@@ -6471,6 +6471,105 @@ public partial class EmueraContent : Control
 	}
 
 	// Save emuera output log beside the game executable/content path.
+	static string ReaderLines(IEnumerable<string> lines, string query, Dictionary<string,string> glossary)
+	{
+		var output = new System.Text.StringBuilder();
+		foreach (var original in lines)
+		{
+			string line = original;
+			if (glossary != null && glossary.TryGetValue(original.Trim(), out var translation))
+				line += "  →  " + translation;
+			if (line.Contains(query, StringComparison.OrdinalIgnoreCase)) output.AppendLine(line);
+		}
+		return output.ToString();
+	}
+
+	static bool ReaderPair(string pair, out string label, out string value)
+	{
+		int split = pair.IndexOf('=');
+		label = split > 0 ? pair.Substring(0, split).Trim() : "";
+		value = split > 0 ? pair.Substring(split + 1).Trim() : "";
+		return label.Length > 0 && value.Length > 0;
+	}
+
+	void OpenReader()
+	{
+		var history = GlobalStatic.Console?.GetDisplayLinesSnapshotForuEmuera();
+		if (history == null) return;
+		var lines = new List<string>();
+		for (int i = Math.Max(0, history.Length - 500); i < history.Length; i++)
+			lines.Add(history[i]?.ToLogString() ?? "");
+		var dialog = new AcceptDialog { Title = MultiLanguage.Get("Reader.Title", "Reader") };
+		var box = new VBoxContainer();
+		dialog.AddChild(box);
+		var search = new LineEdit { PlaceholderText = MultiLanguage.Get("Reader.Find", "Search recent lines"), ClearButtonEnabled = true };
+		box.AddChild(search);
+		var body = new TextEdit { Editable = false, WrapMode = TextEdit.LineWrappingMode.Boundary, SizeFlagsVertical = SizeFlags.ExpandFill };
+		box.AddChild(body);
+		var glossary = new CheckButton { Text = MultiLanguage.Get("Reader.Glossary", "Show offline glossary") };
+		box.AddChild(glossary);
+		var tools = new HFlowContainer();
+		box.AddChild(tools);
+		var shortcuts = new HFlowContainer();
+		box.AddChild(shortcuts);
+		var prefs = new ConfigFile();
+		var folder = FirstWindow.SelectedGamePath ?? "";
+		string path = "user://reader-" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(folder))) + ".cfg";
+		prefs.Load(path);
+		var words = new Dictionary<string,string>();
+		void RefreshReader()
+		{
+			body.Text = ReaderLines(lines, search.Text.Trim(), glossary.ButtonPressed ? words : null);
+			if (search.Text.Length == 0) body.ScrollVertical = body.GetLineCount();
+		}
+		void RefreshTools()
+		{
+			words.Clear();
+			foreach (var child in shortcuts.GetChildren()) { shortcuts.RemoveChild(child); child.QueueFree(); }
+			foreach (string section in new[] { "terms", "keys" })
+			foreach (var pair in prefs.GetValue(section, "rows", "").AsString().Split('\n'))
+			{
+				if (!ReaderPair(pair, out var label, out var value)) continue;
+				if (section == "terms") words[label] = value;
+				else if (shortcuts.GetChildCount() < 8)
+				{
+					var button = new Button { Text = label, TooltipText = value, CustomMinimumSize = new Vector2(48,44) };
+					button.Pressed += () => DisplayServer.ClipboardSet(value);
+					shortcuts.AddChild(button);
+				}
+			}
+			RefreshReader();
+		}
+		foreach (string section in new[] { "terms", "keys" })
+		{
+			var edit = new Button { Text = section == "terms" ? MultiLanguage.Get("Reader.Terms", "Glossary") : MultiLanguage.Get("Reader.Keys", "Copy shortcuts") };
+			tools.AddChild(edit);
+			edit.Pressed += () =>
+			{
+				var editor = new ConfirmationDialog { Title = edit.Text };
+				var layout = new VBoxContainer();
+				editor.AddChild(layout);
+				layout.AddChild(new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, Text = section == "terms" ? MultiLanguage.Get("Reader.TermHint", "Original=Translation") : MultiLanguage.Get("Reader.KeyHint", "Label=Command") });
+				var input = new TextEdit { SizeFlagsVertical = SizeFlags.ExpandFill, Text = prefs.GetValue(section,"rows","").AsString() };
+				layout.AddChild(input);
+				editor.Confirmed += () => {
+					prefs.SetValue(section,"rows",input.Text);
+					if (prefs.Save(path) != Error.Ok) dialog.Title = MultiLanguage.Get("Reader.Error", "Changes only available this session");
+					RefreshTools();
+				};
+				dialog.AddChild(editor);
+				editor.VisibilityChanged += () => { if (!editor.Visible) editor.QueueFree(); };
+				editor.PopupCenteredRatio(0.85f);
+			};
+		}
+		search.TextChanged += _ => RefreshReader();
+		glossary.Toggled += _ => RefreshReader();
+		AddChild(dialog);
+		dialog.VisibilityChanged += () => { if (!dialog.Visible) { prefs.Dispose(); dialog.QueueFree(); } };
+		dialog.PopupCenteredRatio(0.9f);
+		RefreshTools();
+	}
+
 	void OnSaveLogPressed()
 	{
 		var path = MinorShift.Emuera.Program.ExeDir;

@@ -212,3 +212,22 @@ Settings.None=没有匹配的设置
 Library.Sort=排序
 Library.Rename=编辑显示名称
 Library.NameError=无法保存显示名称。
+Library.Backups=管理备份
+Library.BackupConfirm=将游戏目录和 sav 中的 .sav 复制到应用内？
+Library.NoSaves=没有存档
+Library.BackupDone=已备份至：
+Library.BackupError=备份失败
+Reader.Title=阅读器
+Reader.Find=搜索记录
+Reader.Glossary=显示离线词典
+Reader.Terms=词典
+Reader.Keys=复制快捷键
+Reader.TermHint=每行填写原文=译文
+Reader.KeyHint=名称=命令，最多8条，仅复制
+Reader.Error=无法保存
+Library.Create=新建备份
+Library.Restore=恢复所选备份
+Library.Replace=先备份当前存档，再替换同名文件？
+Library.Restored=已恢复
+Library.Created=备份成功
+Library.SaveFailure=操作失败，请先检查备份。

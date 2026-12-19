@@ -271,3 +271,22 @@ Settings.None=No matching settings
 Library.Sort=Sort
 Library.Rename=Edit display name
 Library.NameError=Could not save display name.
+Library.Backups=Save backups
+Library.BackupConfirm=Copy .sav files from the game folder and sav to private app storage? Uninstalling removes these copies.
+Library.NoSaves=No .sav files found.
+Library.BackupDone=Backup created:
+Library.BackupError=Backup failed. Original saves unchanged.
+Reader.Title=Reader
+Reader.Find=Search last 500 lines
+Reader.Glossary=Show offline glossary
+Reader.Terms=Glossary
+Reader.Keys=Copy shortcuts
+Reader.TermHint=One exact line per entry: Original=Translation. Example: 移動=Travel
+Reader.KeyHint=One per line: Label=Command. Up to eight buttons. Tap to copy only.
+Reader.Error=Could not save reader settings.
+Library.Create=New backup
+Library.Restore=Restore selected
+Library.Replace=Back up current saves, then replace matching files? Other saves will remain.
+Library.Restored=Restored matching files
+Library.Created=Backup created
+Library.SaveFailure=Operation failed. Check snapshots before playing.
