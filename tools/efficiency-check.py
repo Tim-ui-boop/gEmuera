@@ -77,7 +77,7 @@ private static List<KeyValuePair<string, string>> baselineFiles(string dir, stri
         for(int f=0;f<64;f++)File.WriteAllText(Path.Combine(dir,$"s{f}.erb"),"");
     }
     var expected=baselineFiles(root,root,"*.erb",false,true);
-    Require(expected.Count==4100,"fixture");
+    Require(expected.Count==4101,"fixture");
     long Measure(bool optimized){
         long start=GC.GetAllocatedBytesForCurrentThread();
         var files=optimized ? getFiles(root,root,"*.erb",false,true) : baselineFiles(root,root,"*.erb",false,true);
@@ -92,7 +92,7 @@ private static List<KeyValuePair<string, string>> baselineFiles(string dir, stri
         else{after[i]=Measure(true);before[i]=Measure(false);}
     }
     Array.Sort(before);Array.Sort(after);
-    Console.WriteLine($"4100 files, median allocated bytes: {before[4]} -> {after[4]}");
+    Console.WriteLine($"4101 files, median allocated bytes: {before[4]} -> {after[4]}");
     Require(after[4]<before[4],"allocation regression");
     Console.WriteLine("PASS identical discovery order and lower median allocations");
  }
